@@ -1,0 +1,390 @@
+import { createServer } from 'node:http'
+import { readFileSync, writeFileSync, existsSync } from 'node:fs'
+import { randomBytes, timingSafeEqual, scryptSync } from 'node:crypto'
+import { catalog, config, transaction, db, dir, snapshot } from './store.js'
+
+const token = () => randomBytes(32).toString('hex')
+const passwordFile = dir + '/admin.txt'
+if (!process.env.ADMIN_PASSWORD && !existsSync(passwordFile))
+  writeFileSync(passwordFile, token().slice(0, 24), { mode: 0o600, flag: 'wx' })
+const secret = process.env.ADMIN_PASSWORD || readFileSync(passwordFile, 'utf8').trim()
+if (secret.length < 12) throw Error('ADMIN_PASSWORD должен содержать минимум 12 символов')
+const salt = token(),
+  hash = scryptSync(secret, salt, 32)
+const sessions = new Map(),
+  limits = new Map()
+function check(condition, message = 'Проверьте поля формы', status = 400) {
+  if (!condition) throw Object.assign(new Error(message), { status })
+}
+function rate(key, max) {
+  const r = limits.get(key)
+  if (!r || r.end < Date.now()) limits.set(key, { count: 1, end: Date.now() + 600000 })
+  else check(++r.count <= max, 'Слишком много попыток. Попробуйте через 10 минут.', 429)
+}
+setInterval(() => {
+  for (const [k, v] of limits) if (v.end < Date.now()) limits.delete(k)
+  for (const [k, v] of sessions) if (v < Date.now()) sessions.delete(k)
+}, 600000).unref()
+function str(x, max, min = 0) {
+  check(typeof x === 'string' && x.trim().length >= min && x.length <= max)
+  return x.trim()
+}
+function num(x, min, max) {
+  check(Number.isSafeInteger(x) && x >= min && x <= max)
+  return x
+}
+const today = () => new Date(Date.now() + 10800000).toISOString().slice(0, 10)
+const shift = (day, n) => new Date(Date.parse(day) + n * 86400000).toISOString().slice(0, 10)
+function validDay(day, lead = 0) {
+  check(
+    typeof day === 'string' &&
+      /^\d{4}-\d\d-\d\d$/.test(day) &&
+      Number.isFinite(Date.parse(day)) &&
+      shift(day, 0) === day &&
+      day >= shift(today(), lead) &&
+      day <= shift(today(), 180),
+    'Выберите доступную дату',
+  )
+  return day
+}
+function calendar() {
+  const { daily, lead } = config(),
+    start = today()
+  const special = Object.fromEntries(
+    db
+      .prepare('SELECT * FROM capacity WHERE day>=?')
+      .all(start)
+      .map((r) => [r.day, r.limitNum]),
+  )
+  const used = Object.fromEntries(
+    db
+      .prepare("SELECT day,SUM(load) AS n FROM orders WHERE day>=? AND status!='Отменён' GROUP BY day")
+      .all(start)
+      .map((r) => [r.day, r.n]),
+  )
+  return Array.from({ length: 181 }, (_, i) => {
+    const day = shift(start, i),
+      limit = special[day] ?? daily,
+      taken = used[day] || 0
+    return { day, limit, taken, custom: day in special, free: i < lead ? 0 : Math.max(0, limit - taken) }
+  })
+}
+function reserve(day, load) {
+  validDay(day, config().lead)
+  check(
+    calendar().find((d) => d.day === day)?.free >= load,
+    'На эту дату уже не хватает свободных мест. Выберите другую дату или уменьшите заказ.',
+    409,
+  )
+}
+function order(input) {
+  const nonce = str(input.nonce, 70, 20)
+  const prior = db.prepare('SELECT id FROM orders WHERE nonce=?').get(nonce)
+  if (prior) return prior
+  check(input.consent === true, 'Нужно согласие на обработку данных')
+  const name = str(input.name, 70, 2),
+    phone = str(input.phone, 32)
+      .replace(/[\s()-]/g, '')
+      .replace(/^8/, '+7')
+  check(/^\+7\d{10}$/.test(phone), 'Укажите телефон в формате +7 и 10 цифр')
+  const delivery = input.delivery === true,
+    address = delivery ? str(input.address, 250, 5) : ''
+  const note = str(input.note, 800)
+  const custom = input.custom === true
+  if (custom) check(note.length >= 5, 'Опишите ваш заказ')
+  check(
+    Array.isArray(input.items) &&
+      (custom ? input.items.length === 0 : input.items.length > 0) &&
+      input.items.length <= 40,
+    'Проверьте состав корзины',
+  )
+  const products = catalog()
+  let load = custom ? 1 : 0,
+    total = 0
+  const items = input.items.map((i) => {
+    const p = products.find((x) => x.id === i.id && x.active)
+    check(
+      p && p.price === i.price && p.unit === i.unit && p.name === i.name,
+      'Каталог обновился. Пожалуйста, обновите страницу и проверьте корзину.',
+      409,
+    )
+    const qty = num(i.qty, 1, 50),
+      weight = p.unit === 'кг' ? num(i.weight * 2, 2, 20) / 2 : 1
+    const filling = str(i.filling, 300),
+      text = str(i.text, 150)
+    check(p.options.split('|').includes(filling), 'Проверьте начинку')
+    const cost = Math.round(p.price * weight) * qty
+    total += cost
+    load += p.load * qty
+    return { name: p.name, id: p.id, unit: p.unit, qty, weight, price: p.price, cost, filling, text }
+  })
+  reserve(input.day, load)
+  const json = JSON.stringify({
+    name,
+    phone,
+    delivery,
+    address,
+    note,
+    custom,
+    items,
+    total,
+    created: new Date().toISOString(),
+    consent: true,
+    demo: config().demo,
+  })
+  const result = db
+    .prepare("INSERT INTO orders(day,load,status,paid,json,nonce) VALUES(?,?,'Новый',0,?,?)")
+    .run(input.day, load, json, nonce)
+  return { id: result.lastInsertRowid, fresh: true }
+}
+function photo(path) {
+  check(
+    typeof path === 'string' &&
+      (/^\/images\/(hero|slide[01]|item[0-9])\.webp$/.test(path) ||
+        (/^\/photo\/[a-f0-9]{64}$/.test(path) &&
+          db.prepare('SELECT id FROM photo WHERE id=?').get(path.slice(7)))),
+    'Добавьте фотографию',
+  )
+  return path
+}
+function edit(url, b) {
+  if (url === '/api/product') {
+    const options = str(b.options, 300)
+      .split('|')
+      .map((v) => v.trim())
+      .filter(Boolean)
+      .join('|')
+    const p = JSON.stringify({
+      name: str(b.name, 70, 1),
+      price: num(b.price, 1, 1000000),
+      category: str(b.category, 32, 1),
+      unit: str(b.unit, 24, 1),
+      description: str(b.description, 900, 1),
+      options,
+      active: b.active === true,
+      load: num(b.load, 1, 50),
+      image: photo(b.image),
+    })
+    if (b.id) check(db.prepare('UPDATE product SET json=? WHERE id=?').run(p, num(b.id, 1, 1e8)).changes)
+    else db.prepare('INSERT INTO product(json) VALUES(?)').run(p)
+  } else if (url === '/api/settings') {
+    const phone = str(b.phone, 30),
+      social = str(b.social, 150)
+    check(!phone || /^\+?[\d ()-]{10,30}$/.test(phone), 'Проверьте телефон')
+    check(
+      !social || /^https:\/\/(t\.me|vk\.com|max\.ru)\/[a-zA-Z0-9_.+-]+$/.test(social),
+      'Нужна ссылка https на Telegram, MAX или ВКонтакте',
+    )
+    check(Array.isArray(b.hero) && b.hero.length === 3)
+    check(Array.isArray(b.reviews) && b.reviews.length === 3)
+    const reviews = b.reviews.map((r) => ({ text: str(r.text, 450), author: str(r.author, 80) }))
+    const settings = {
+      rating: str(b.rating, 160),
+      reviews,
+      brand: str(b.brand, 35, 1),
+      phone,
+      social,
+      lead: num(b.lead, 0, 90),
+      daily: num(b.daily, 1, 100),
+      intro: str(b.intro, 180, 1),
+      about: str(b.about, 950, 1),
+      delivery: str(b.delivery, 500, 1),
+      hero: b.hero.map(photo),
+      demo: b.demo === true,
+    }
+    db.prepare('UPDATE config SET json=?').run(JSON.stringify(settings))
+  } else if (url === '/api/day') {
+    const day = validDay(b.day)
+    if (b.limit === null) db.prepare('DELETE FROM capacity WHERE day=?').run(day)
+    else db.prepare('INSERT OR REPLACE INTO capacity VALUES(?,?)').run(day, num(b.limit, 0, 100))
+  } else if (url === '/api/status') {
+    const row = db.prepare('SELECT * FROM orders WHERE id=?').get(num(b.id, 1, 1e9))
+    check(row && ['Новый', 'Подтверждён', 'Готовится', 'Готов', 'Выдан', 'Отменён'].includes(b.status))
+    const load = num(b.load, 1, 100),
+      canceled = b.status === 'Отменён',
+      wasCanceled = row.status === 'Отменён'
+    if (b.day !== row.day) validDay(b.day)
+    if (!canceled && (wasCanceled || b.day !== row.day || load > row.load)) {
+      validDay(b.day)
+      const { taken, limit } = calendar().find((d) => d.day === b.day)
+      const credit = wasCanceled || b.day !== row.day ? 0 : row.load
+      check(taken - credit + load <= limit, 'Недостаточно мест. Измените лимит в календаре.', 409)
+    }
+    const data = JSON.parse(row.json)
+    data.memo = str(b.memo, 800)
+    data.total = num(b.total, 0, 1000000000)
+    db.prepare('UPDATE orders SET status=?,paid=?,load=?,day=?,json=? WHERE id=?').run(
+      b.status,
+      num(b.paid, 0, 1000000000),
+      load,
+      b.day,
+      JSON.stringify(data),
+      b.id,
+    )
+  } else check(false, 'Не найдено', 404)
+  return { ok: true }
+}
+const types = {
+  html: 'text/html; charset=utf-8',
+  js: 'text/javascript; charset=utf-8',
+  css: 'text/css; charset=utf-8',
+  ttf: 'font/ttf',
+  webp: 'image/webp',
+  svg: 'image/svg+xml',
+}
+function send(res, body, type = 'application/json', status = 200) {
+  res.writeHead(status, { 'Content-Type': type })
+  res.end(type === 'application/json' ? JSON.stringify(body) : body)
+}
+async function body(req, limit) {
+  let size = 0,
+    parts = []
+  for await (const part of req) {
+    size += part.length
+    check(size <= limit, 'Файл или запрос слишком большой', 413)
+    parts.push(part)
+  }
+  return Buffer.concat(parts)
+}
+async function notify(id) {
+  const text = 'Новая заявка №' + id + '. Откройте раздел «Заказы» в панели пекарни.'
+  const { TELEGRAM_TOKEN, TELEGRAM_CHAT, MAX_TOKEN, MAX_CHAT } = process.env
+  async function post(url, data, headers = {}) {
+    try {
+      const response = await fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', ...headers },
+        body: JSON.stringify(data),
+        signal: AbortSignal.timeout(6000),
+      })
+      if (!response.ok) throw Error()
+    } catch {
+      console.error('Не удалось передать уведомление по заявке', id)
+    }
+  }
+  if (TELEGRAM_TOKEN && TELEGRAM_CHAT)
+    void post('https://api.telegram.org/bot' + TELEGRAM_TOKEN + '/sendMessage', {
+      chat_id: TELEGRAM_CHAT,
+      text,
+    })
+  if (MAX_TOKEN && MAX_CHAT)
+    void post(
+      'https://platform-api.max.ru/messages?chat_id=' + encodeURIComponent(MAX_CHAT),
+      { text },
+      { Authorization: MAX_TOKEN },
+    )
+}
+async function handle(req, res) {
+  res.setHeader('X-Content-Type-Options', 'nosniff')
+  res.setHeader('Referrer-Policy', 'no-referrer')
+  res.setHeader(
+    'Content-Security-Policy',
+    "default-src 'self'; img-src 'self' blob: data:; style-src 'self' 'unsafe-inline'; frame-ancestors 'self'; base-uri 'none'; form-action 'self'; object-src 'none'",
+  )
+  res.setHeader('Cache-Control', 'no-store')
+  const url = req.url.split('?')[0],
+    get = req.method === 'GET'
+  check(get || req.method === 'POST', 'Недопустимый метод', 405)
+  if (get && url.startsWith('/photo/')) {
+    const photo = db.prepare('SELECT body FROM photo WHERE id=?').get(url.slice(7))
+    check(photo, 'Нет фото', 404)
+    return send(res, photo.body, types.webp)
+  }
+  if (!url.startsWith('/api/')) {
+    const file = { '/': '/index.html', '/admin': '/admin.html', '/admin/': '/admin.html' }[url] || url
+    check(
+      get &&
+        /^\/(images\/|fonts\/)?[a-zA-Z0-9-]+\.(html|css|js|ttf|webp|svg)$/.test(file) &&
+        existsSync('public' + file),
+      'Не найдено',
+      404,
+    )
+    const ext = file.split('.').pop()
+    if (ext === 'html' && (config().demo || file === '/admin.html'))
+      res.setHeader('X-Robots-Tag', 'noindex, nofollow')
+    if (['webp', 'ttf'].includes(ext)) res.setHeader('Cache-Control', 'public, max-age=86400')
+    return send(res, readFileSync('public' + file), types[ext])
+  }
+  if (get && url === '/api/shop')
+    return send(res, {
+      settings: config(),
+      products: catalog().filter((p) => p.active),
+      days: calendar().map(({ day, free }) => ({ day, free })),
+    })
+  const sid = req.headers.cookie?.match(/(?:^|; *)session=([a-f0-9]+)/)?.[1]
+  const ip = req.socket.remoteAddress
+  const cookie =
+    '; Path=/api; HttpOnly; SameSite=Strict' +
+    (req.headers['x-forwarded-proto'] === 'https' || process.env.SECURE_COOKIE === '1' ? '; Secure' : '')
+  let b
+  if (!get) {
+    check(req.headers['x-shop'] === 'pony', 'Запрос отклонён', 403)
+    if (url !== '/api/photo') {
+      check(req.headers['content-type'] === 'application/json')
+      try {
+        b = JSON.parse(await body(req, 60000))
+      } catch {
+        check(false, 'Не удалось прочитать данные')
+      }
+      check(b && typeof b === 'object')
+    }
+    if (url === '/api/login') {
+      rate(ip + 'auth', 12)
+      check(timingSafeEqual(hash, scryptSync(str(b.password, 256), salt, 32)), 'Неверный пароль', 401)
+      const key = token()
+      sessions.set(key, Date.now() + 43200000)
+      res.setHeader('Set-Cookie', 'session=' + key + cookie + '; Max-Age=43200')
+      return send(res, { ok: true })
+    }
+    if (url === '/api/order') {
+      rate(ip + 'order', 30)
+      const { id, fresh } = transaction(() => order(b))
+      if (fresh && !config().demo) void notify(id)
+      return send(res, { id })
+    }
+  }
+  check(sessions.get(sid) > Date.now(), 'Войдите в панель', 401)
+  if (get && url === '/api/admin') {
+    const orders = db
+      .prepare('SELECT * FROM orders ORDER BY id DESC')
+      .all()
+      .map(({ id, day, status, load, paid, json }) => ({ id, day, status, load, paid, ...JSON.parse(json) }))
+    return send(res, { settings: config(), days: calendar(), orders, products: catalog() })
+  }
+  check(!get)
+  if (url === '/api/logout') {
+    sessions.delete(sid)
+    res.setHeader('Set-Cookie', 'session=' + cookie + '; Max-Age=0')
+    return send(res, { ok: true })
+  }
+  if (url === '/api/photo') {
+    const data = await body(req, 3000000)
+    check(
+      data.toString('ascii', 0, 4) === 'RIFF' && data.toString('ascii', 8, 12) === 'WEBP',
+      'Неверный формат',
+    )
+    const id = token()
+    db.prepare('INSERT INTO photo VALUES(?,?)').run(id, data)
+    return send(res, { path: '/photo/' + id })
+  }
+  if (url === '/api/backup') return send(res, { file: await snapshot() })
+  send(
+    res,
+    transaction(() => edit(url, b)),
+  )
+}
+const server = createServer((req, res) =>
+  handle(req, res).catch((e) => {
+    if (!e.status) console.error(e.message)
+    send(
+      res,
+      { error: e.status ? e.message : 'Сбой сервера. Попробуйте ещё раз.' },
+      'application/json',
+      e.status || 500,
+    )
+  }),
+)
+server.listen(Number(process.env.PORT || 3000), process.env.HOST || '0.0.0.0', () =>
+  console.log('Готово', server.address().port),
+)
+setInterval(() => snapshot().catch((e) => console.error('Ошибка копирования', e.message)), 86400000).unref()

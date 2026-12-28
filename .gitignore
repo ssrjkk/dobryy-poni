@@ -1,0 +1,9 @@
+data/
+.env*
+backups/
+node_modules/
+*.log
+BRIEF.md
+*.sqlite*
+*.bundle
+*.mp4

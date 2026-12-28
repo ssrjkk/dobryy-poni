@@ -1,0 +1,96 @@
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { spawn } from 'node:child_process'
+import { mkdtempSync, rmSync, mkdirSync } from 'node:fs'
+import { DatabaseSync } from 'node:sqlite'
+import { once } from 'node:events'
+import { randomUUID } from 'node:crypto'
+
+test('Заявка, лимиты, права, статусы и восстановление копии', async (t) => {
+  mkdirSync('data', { recursive: true })
+  const dir = mkdtempSync('data/test-')
+  const password = randomUUID()
+  const server = spawn(process.execPath, ['server.js'], {
+    env: { PATH: process.env.PATH, HOST: '127.0.0.1', PORT: '0', DATA_DIR: dir, ADMIN_PASSWORD: password },
+    stdio: ['ignore', 'pipe', 'inherit'],
+  })
+  t.after(async () => {
+    if (server.exitCode === null) {
+      server.kill()
+      await once(server, 'exit')
+    }
+    rmSync(dir, { recursive: true })
+  })
+  const port = await new Promise((resolve, reject) => {
+    server.once('exit', () => reject(Error('Сервер остановлен')))
+    server.stdout.once('data', (buf) => resolve(String(buf).trim().split(' ').at(-1)))
+  })
+  const url = 'http://127.0.0.1:' + port + '/api/'
+  let cookie = ''
+  async function request(route, data, code = 200) {
+    const headers = { 'X-Shop': 'pony', 'Content-Type': 'application/json', cookie }
+    const res = await fetch(url + route, {
+      headers,
+      method: data ? 'POST' : 'GET',
+      body: JSON.stringify(data),
+    })
+    const result = await res.json()
+    assert.equal(res.status, code, JSON.stringify(result).slice(0, 120))
+    if (res.headers.has('set-cookie')) cookie = res.headers.get('set-cookie').split(';')[0]
+    return result
+  }
+  await request('admin', undefined, 401)
+  await request('settings', {}, 401)
+  await request('login', { password: 'incorrect' }, 401)
+  await request('login', { password })
+  const { days, products, settings } = await request('shop')
+  const day = days[5].day
+  await request('day', { day, limit: 1 })
+  const sample = {
+    name: 'Тест',
+    phone: '+70000000000',
+    consent: true,
+    day,
+    note: '',
+    items: [
+      { ...products[0], qty: 1, weight: 1.5, text: 'тест', filling: products[0].options.split('|')[0] },
+    ],
+    nonce: randomUUID(),
+  }
+  await request('order', { ...sample, items: [{ ...sample.items[0], price: 1 }] }, 409)
+  await request('order', { ...sample, day: days[0].day }, 400)
+  await request('order', { ...sample, consent: false }, 400)
+  const submit = (nonce) =>
+    fetch(url + 'order', {
+      headers: { 'X-Shop': 'pony', 'Content-Type': 'application/json' },
+      method: 'POST',
+      body: JSON.stringify({ ...sample, nonce }),
+    })
+  const nonces = [randomUUID(), randomUUID()]
+  const responses = await Promise.all(nonces.map(submit))
+  assert.deepEqual(responses.map((r) => r.status).sort(), [200, 409])
+  const winner = responses.findIndex((r) => r.ok)
+  const { id } = await responses[winner].json()
+  assert.equal((await request('order', { ...sample, nonce: nonces[winner] })).id, id)
+  const { orders } = await request('admin')
+  assert.equal(orders.length, 1)
+  assert.equal(orders[0].total, 3450)
+  const update = { id, day, status: 'Отменён', load: 1, paid: 0, memo: '', total: 3450 }
+  await request('status', update)
+  assert.equal((await request('shop')).days[5].free, 1)
+  await request('day', { day, limit: 0 })
+  await request('status', { ...update, status: 'Подтверждён' }, 409)
+  await request('status', { ...update, status: 'Подтверждён', day: days[6].day, load: 2, paid: 500 })
+  assert.equal((await request('shop')).days[6].free, settings.daily - 2)
+  await request('order', { ...sample, custom: true, day: days[6].day, items: [], note: 'Большой фуршет' })
+  await request('product', { ...products[0], active: false })
+  assert.equal((await request('shop')).products.length, products.length - 1)
+  await request('settings', { ...settings, daily: 7 })
+  const { file } = await request('backup', {})
+  const copy = new DatabaseSync(dir + '/backups/' + file, { readOnly: true })
+  assert.equal(copy.prepare('PRAGMA integrity_check').get().integrity_check, 'ok')
+  assert.equal(copy.prepare('SELECT count(*) n FROM orders').get().n, 2)
+  copy.close()
+  await request('logout', {})
+  await request('admin', undefined, 401)
+})

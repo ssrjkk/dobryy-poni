@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Добрый пони — торты и выпечка на заказ в Санкт-Петербурге</title>
+    <meta
+      name="description"
+      content="Торты, свадебные караваи, десерты и фуршеты на заказ у Анны в Санкт-Петербурге. Выберите начинку, проверьте свободную дату и отправьте заявку."
+    />
+    <link rel="icon" href="/pony.svg" />
+    <link rel="stylesheet" href="/base.css" />
+    <link rel="stylesheet" href="/shop.css" />
+    <link rel="preload" href="/fonts/CormorantGaramond.ttf" as="font" type="font/ttf" crossorigin />
+    <script type="module" src="/shop.js"></script>
+  </head>
+  <body>
+    <header>
+      <div class="wrap bar">
+        <a class="brand" href="/"
+          ><img src="/pony.svg" width="60" alt="" /><span data-brand>Добрый пони</span></a
+        >
+        <nav>
+          <a href="#catalog">Каталог</a><a href="#about">Обо мне</a><a href="#how">Как заказать</a
+          ><a href="#reviews">Отзывы</a><a href="#contacts">Контакты</a>
+        </nav>
+        <div class="tools">
+          <button id="saved" aria-label="Избранное">
+            <span data-icon="heart" data-size="25"></span><b hidden></b>
+          </button>
+          <button id="bag" aria-label="Корзина">
+            <span data-icon="bag" data-size="24"></span><span class="bagname">Корзина</span><b>0</b>
+          </button>
+          <button aria-label="Меню" id="menu" data-icon="menu" data-size="25"></button>
+        </div>
+      </div>
+    </header>
+    <main>
+      <section id="hero">
+        <div class="scene"></div>
+        <div class="wrap stage">
+          <div class="headline">
+            <div class="location"><span data-icon="pin" data-size="18"></span> Санкт-Петербург</div>
+            <h1>
+              <span>Торты и выпечка</span><br /><em>на заказ</em
+              ><svg
+                class="love"
+                viewBox="0 0 100 79"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="3"
+                stroke-linecap="round"
+                aria-hidden="true"
+              >
+                <path pathLength="1" d="M5 64C27 61 74 65 88 30C101-3 59 17 45 39C51-4-7 5 51 70" />
+              </svg>
+            </h1>
+            <p id="intro">
+              Пеку торты, свадебные караваи и десерты. Готовлю закуски для фуршетов в Санкт-Петербурге.
+            </p>
+            <div class="actions">
+              <a href="#catalog" class="btn">Смотреть каталог <span data-icon="right"></span></a
+              ><button class="btn outline" id="dates">
+                <span data-icon="calendar"></span><span id="date-label">Свободные даты</span>
+              </button>
+            </div>
+          </div>
+          <div class="carousel">
+            <button class="round" aria-label="Предыдущий слайд" id="prev" data-icon="left"></button
+            ><span id="current">01</span>
+            <div class="track"><i></i></div>
+            <span class="end">03</span
+            ><button class="round" id="next" aria-label="Следующий слайд" data-icon="right"></button>
+          </div>
+        </div>
+      </section>
+      <section class="wrap" id="catalog">
+        <div class="cat-head">
+          <h2>Каталог</h2>
+          <div class="filters"></div>
+        </div>
+        <div id="items" class="grid"></div>
+      </section>
+      <section id="about">
+        <div class="wrap story">
+          <div class="story-pic"><img id="bread" alt="Украшение свадебного каравая" loading="lazy" /></div>
+          <div>
+            <div class="hand">Давайте знакомиться!</div>
+            <h2>Я Анна</h2>
+            <p id="bio"></p>
+            <a class="btn outline" href="#contacts">Связаться со мной <span data-icon="right"></span></a>
+          </div>
+        </div>
+      </section>
+      <section class="wrap bottom" id="how">
+        <h2>Как заказать</h2>
+        <div class="steps">
+          <article>
+            <span>01</span>
+            <h3>Выберите угощение</h3>
+            <p>Добавьте в корзину то, что понравилось. Для торта укажите вес и пожелания к оформлению.</p>
+          </article>
+          <article>
+            <span>02</span>
+            <h3>Отправьте заявку</h3>
+            <p>
+              Найдите свободный день в календаре и оставьте свой телефон. Я свяжусь с вами, чтобы уточнить
+              детали и подтвердить сумму.
+            </p>
+          </article>
+          <article>
+            <span>03</span>
+            <h3>Получите заказ</h3>
+            <p id="delivery"></p>
+          </article>
+        </div>
+      </section>
+      <section id="reviews">
+        <div class="wrap bottom">
+          <h2>Отзывы</h2>
+          <p class="source"></p>
+          <div class="steps quotes"></div>
+        </div>
+      </section>
+    </main>
+    <footer id="contacts">
+      <div class="wrap bottom">
+        <div class="spread">
+          <div>
+            <h2>Контакты</h2>
+            <p>Санкт-Петербург · м. Озерки</p>
+            <div id="links"></div>
+          </div>
+          <button class="btn" id="callback">Обсудить заказ <span data-icon="right"></span></button>
+        </div>
+        <div class="credits">
+          <span data-brand></span><button id="privacy">Обработка данных</button
+          ><a href="https://ssrjkk.github.io/" target="_blank" rel="noopener">Разработка сайта — SSRJKK ↗</a>
+        </div>
+      </div>
+    </footer>
+    <dialog aria-label="Окно заказа"></dialog>
+    <div id="toast" role="status" hidden></div>
+  </body>
+</html>
