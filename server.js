@@ -1,7 +1,7 @@
 import { createServer } from 'node:http'
 import { readFileSync, writeFileSync, existsSync } from 'node:fs'
 import { randomBytes, timingSafeEqual, scryptSync } from 'node:crypto'
-import { catalog, config, transaction, db, dir, snapshot } from './store.js'
+import { catalog, config, transaction, db, dir, snapshot, backupIfDue } from './store.js'
 
 const token = () => randomBytes(32).toString('hex')
 const passwordFile = dir + '/admin.txt'
@@ -432,4 +432,8 @@ const server = createServer((req, res) =>
 server.listen(Number(process.env.PORT || 3000), process.env.HOST || '0.0.0.0', () =>
   console.log('Готово', server.address().port),
 )
-setInterval(() => snapshot().catch((e) => console.error('Ошибка копирования', e.message)), 86400000).unref()
+function checkBackup() {
+  return backupIfDue().catch((e) => console.error('Ошибка копирования', e.message))
+}
+checkBackup()
+setInterval(checkBackup, 900000).unref()

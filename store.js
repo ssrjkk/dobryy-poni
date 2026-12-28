@@ -1,5 +1,5 @@
 import { DatabaseSync, backup } from 'node:sqlite'
-import { mkdirSync, readdirSync, unlinkSync, renameSync } from 'node:fs'
+import { mkdirSync, readdirSync, unlinkSync, renameSync, statSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { randomUUID } from 'node:crypto'
 import { products, settings, reviewDefaults } from './seed.js'
@@ -50,16 +50,34 @@ export function snapshot() {
     })
   return pending
 }
+function snapshots() {
+  mkdirSync(folder, { recursive: true })
+  return readdirSync(folder)
+    .filter((n) => /^shop-\d{4}-[\dTZ.-]+\.sqlite$/.test(n))
+    .sort()
+}
+
+export async function backupIfDue() {
+  const latest = snapshots().at(-1)
+  if (latest && Date.now() - statSync(folder + '/' + latest).mtimeMs < 86400000) return
+  return snapshot()
+}
+
 async function save() {
   mkdirSync(folder, { recursive: true })
   const tmp = folder + '/' + randomUUID() + '.tmp'
   await backup(db, tmp)
+  // Проверяем новую копию перед ротацией предыдущих.
+  const copy = new DatabaseSync(tmp)
+  try {
+    copy.exec('PRAGMA journal_mode=DELETE')
+    if (copy.prepare('PRAGMA integrity_check').get().integrity_check !== 'ok')
+      throw Error('Копия SQLite не прошла проверку целостности')
+  } finally {
+    copy.close()
+  }
   const name = 'shop-' + new Date().toISOString().replaceAll(':', '-') + '.sqlite'
   renameSync(tmp, folder + '/' + name)
-  for (const old of readdirSync(folder)
-    .filter((n) => /^shop-\d{4}-[\dTZ.-]+\.sqlite$/.test(n))
-    .sort()
-    .slice(0, -30))
-    unlinkSync(folder + '/' + old)
+  for (const old of snapshots().slice(0, -30)) unlinkSync(folder + '/' + old)
   return name
 }
