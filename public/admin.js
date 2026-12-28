@@ -80,8 +80,7 @@ function paint() {
   all('[data-tab]').forEach((el, i) => el.classList.toggle('selected', page === i))
   ;[inbox, planner, items, customers, setup][page]()
 }
-const lines = (o) =>
-  o.custom ? 'Индивидуальный заказ' : o.items.map((i) => i.name + ' × ' + i.qty).join(', ')
+const lines = (o) => (o.custom ? o.note : o.items.map((i) => i.name + ' × ' + i.qty).join(', '))
 function list(arr) {
   return (
     '<div class="list">' +
@@ -89,7 +88,7 @@ function list(arr) {
       .map(
         (
           o,
-        ) => `<button class="box" data-order="${o.id}"><div class="info"><small>№${o.id} · ${dateText(o.day, true)} ${o.demo ? '· Тест' : ''}</small><b>${h(o.name)}</b><small>${h(lines(o))}</small></div>
+        ) => `<button class="box" data-order="${o.id}"><div class="info"><small>№${o.id} · ${dateText(o.day, true)} · ${h(o.source || 'Сайт')} ${o.demo ? '· Тест' : ''}</small><b>${h(o.name)}</b><small>${h(lines(o))}</small></div>
   <span class="state">${o.status}</span><div><strong>${o.total ? money(o.total) : 'По запросу'}</strong><small>Внесено ${money(o.paid)}</small></div></button>`,
       )
       .join('') || '<p class="box">Заявок пока нет.</p>') +
@@ -98,7 +97,7 @@ function list(arr) {
 }
 function inbox() {
   const active = orders.filter((o) => !['Выдан', 'Отменён'].includes(o.status))
-  view.innerHTML = `<div class="heading"><h2>Заказы</h2><button class="btn outline" id="refresh">Обновить</button></div>
+  view.innerHTML = `<div class="heading"><h2>Заказы</h2><div class="row"><button class="link" id="refresh">Обновить</button><button class="btn" id="manual">${icon('plus', 18)} Добавить заказ</button></div></div>
   <div class="stats">${[
     ['Новые', orders.filter((o) => o.status === 'Новый').length],
     ['На сегодня', active.filter((o) => o.day === days[0].day).length],
@@ -107,6 +106,7 @@ function inbox() {
     .map(([k, n]) => `<div class="box">${k}<strong>${n}</strong></div>`)
     .join('')}</div>
   <div class="filter"><input type="search" placeholder="Имя, номер заказа или телефон" id="find"><select id="state">${options(['Все статусы', ...statuses])}</select></div><div id="results"></div>`
+  $('#manual').onclick = () => addManual(days[0].day)
   $('#refresh').onclick = load
   function results() {
     const q = $('#find').value.trim().toLowerCase().replace(/^№/, '')
@@ -121,12 +121,36 @@ function inbox() {
   $('#find').oninput = $('#state').onchange = results
   results()
 }
+function addManual(day) {
+  const nonce = Array.from(crypto.getRandomValues(new Uint32Array(4))).join('-')
+  show(`<h2>Добавить заказ</h2><form class="stack">
+  <small>Уже согласованный заказ сразу займёт место в календаре.</small>
+  <div class="pair"><label>Источник<select name="source">${options(['Авито', 'Телефон', 'Мессенджер', 'Другое'])}</select></label>
+  ${input('Дата получения', 'day', day, 'date', `required min="${days[0].day}" max="${days.at(-1).day}"`)}</div>
+  <div class="pair">${input('Имя или ник', 'name', '', 'text', 'required maxlength="70"')}${input('Телефон, если есть', 'phone', '', 'tel', 'maxlength="32"')}</div>
+  ${area('Что приготовить и к какому времени', 'note', '')}
+  ${input('Адрес доставки · для самовывоза оставить пустым', 'address', '', 'text', 'maxlength="250"')}
+  ${input('Мест в календаре', 'load', 1, 'number', 'min="1" max="100" required')}
+  <small id="free"></small>
+  <div class="pair">${input('Сумма, ₽', 'total', 0, 'number', 'min="0" required')}${input('Оплачено, ₽', 'paid', 0, 'number', 'min="0" required')}</div>
+  ${submit('Принять заказ')}</form>`)
+  const form = $('form', modal)
+  function availability() {
+    const d = days.find((x) => x.day === form.elements.day.value)
+    $('#free').textContent = d
+      ? 'Свободно мест на эту дату — ' + Math.max(0, d.limit - d.taken)
+      : 'Укажите дату в пределах календаря'
+  }
+  form.elements.day.onchange = availability
+  availability()
+  bind(form, (b) => save('manual', { ...b, nonce }))
+}
 function order(id) {
   const o = orders.find((o) => o.id === id)
   show(`<h2>Заказ №${id}</h2><form class="stack">
-    <div><b>${h(o.name)} · <a class="link" href="tel:${o.phone}">${o.phone}</a></b><p>${o.delivery ? 'Доставка · ' + h(o.address) : 'Самовывоз'}</p><small>Создан ${new Date(o.created).toLocaleString('ru-RU', { timeZone: 'Europe/Moscow' })} МСК ${o.demo ? '· Тест' : ''}</small></div>
+    <div><b>${h(o.name)} · ${h(o.source || 'Сайт')}${o.phone ? ` · <a class="link" href="tel:${o.phone}">${o.phone}</a>` : ''}</b><p>${o.delivery ? 'Доставка · ' + h(o.address) : 'Самовывоз'}</p><small>Создан ${new Date(o.created).toLocaleString('ru-RU', { timeZone: 'Europe/Moscow' })} МСК ${o.demo ? '· Тест' : ''}</small></div>
     ${o.items.map((i) => `<div class="line"><strong>${h(i.name)} × ${i.qty} · ${money(i.cost)}</strong><p>${i.unit === 'кг' ? i.weight + ' кг' : h(i.unit)} ${h(i.filling)}</p><p>${h(i.text)}</p></div>`).join('')}
-    <div class="line">${o.custom ? 'Индивидуальный заказ' : ''}<p>${h(o.note)}</p></div>
+    <div class="line">${o.custom ? o.note : ''}<p>${h(o.note)}</p></div>
     <label>Статус<select name="status">${options(statuses, o.status)}</select></label>
     <div class="pair">${input('Дата получения', 'day', o.day, 'date', 'required')}${input('Нагрузка', 'load', o.load, 'number', 'min="1" max="100" required')}</div>
     <div class="pair">${input('Сумма, ₽', 'total', o.total, 'number', 'min="0" required')}${input('Оплачено, ₽', 'paid', o.paid, 'number', 'min="0" required')}</div>
@@ -155,7 +179,8 @@ function planner() {
     ${input('Лимит на день · 0 для выходного', 'limit', d.limit, 'number', 'min="0" max="100" required')}
     <p>Занято ${d.taken}. Для новых заявок доступно ${d.free}. Изменение лимита сохранит уже принятые заказы.</p>
     <div class="actions">${submit()}<button type="button" class="link" id="reset">По умолчанию</button></div></form>
-    <h3>Что приготовить</h3>${[...plan].map(([k, n]) => '<p>' + h(k) + ' × ' + n + '</p>').join('')}${list(dayOrders)}</div></div>`
+    <div class="spread"><h3>Что приготовить</h3><button class="link" id="manual">+ Заказ</button></div>${[...plan].map(([k, n]) => '<p>' + h(k) + ' × ' + n + '</p>').join('')}${list(dayOrders)}</div></div>`
+  $('#manual').onclick = () => addManual(selected)
   all('[data-month]').forEach(
     (b) =>
       (b.onclick = () => {
@@ -227,6 +252,7 @@ function edit(p = { unit: 'шт.', load: 1, active: true }) {
 function customers() {
   const clients = new Map()
   for (const o of orders) {
+    if (!o.phone) continue
     if (!clients.has(o.phone)) clients.set(o.phone, [])
     clients.get(o.phone).push(o)
   }
@@ -237,7 +263,7 @@ function customers() {
         (arr) =>
           `<details class="box"><summary>${h(arr[0].name)} · ${arr[0].phone} · Заявок — ${arr.length}</summary>${list(arr)}</details>`,
       )
-      .join('') || '<p>История появится после первой заявки.</p>') +
+      .join('') || '<p>История появится после первой заявки с телефоном.</p>') +
     '</div>'
 }
 function setup() {

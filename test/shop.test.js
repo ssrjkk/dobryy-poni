@@ -41,6 +41,7 @@ test('Заявка, лимиты, права, статусы и восстано
   }
   await request('admin', undefined, 401)
   await request('settings', {}, 401)
+  await request('manual', {}, 401)
   await request('login', { password: 'incorrect' }, 401)
   await request('login', { password })
   const { days, products, settings } = await request('shop')
@@ -86,10 +87,28 @@ test('Заявка, лимиты, права, статусы и восстано
   await request('product', { ...products[0], active: false })
   assert.equal((await request('shop')).products.length, products.length - 1)
   await request('settings', { ...settings, daily: 7 })
+  const external = {
+    nonce: randomUUID(),
+    name: 'Тест',
+    source: 'Авито',
+    day: days[7].day,
+    phone: '',
+    address: '',
+    note: 'Каравай на 11:00',
+    total: 2500,
+    paid: 500,
+    load: 2,
+  }
+  const manual = await request('manual', external)
+  assert.equal((await request('manual', external)).id, manual.id)
+  assert.equal((await request('shop')).days[7].free, 5)
+  await request('manual', { ...external, nonce: randomUUID(), load: 6 }, 409)
+  await request('manual', { ...external, nonce: randomUUID(), day }, 409)
+  assert.equal((await request('admin')).orders[0].status, 'Подтверждён')
   const { file } = await request('backup', {})
   const copy = new DatabaseSync(dir + '/backups/' + file, { readOnly: true })
   assert.equal(copy.prepare('PRAGMA integrity_check').get().integrity_check, 'ok')
-  assert.equal(copy.prepare('SELECT count(*) n FROM orders').get().n, 2)
+  assert.equal(copy.prepare('SELECT count(*) n FROM orders').get().n, 3)
   copy.close()
   await request('logout', {})
   await request('admin', undefined, 401)

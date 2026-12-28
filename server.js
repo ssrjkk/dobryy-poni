@@ -77,6 +77,46 @@ function reserve(day, load) {
     409,
   )
 }
+// Только для записей, которые владелица уже приняла вне сайта.
+function manualOrder(input) {
+  const nonce = 'manual-' + str(input.nonce, 70, 20)
+  const prior = db.prepare('SELECT id FROM orders WHERE nonce=?').get(nonce)
+  if (prior) return prior
+  const day = validDay(input.day)
+  const load = num(input.load, 1, 100)
+  const slot = calendar().find((d) => d.day === day)
+  check(slot && slot.taken + load <= slot.limit, 'Недостаточно мест. Проверьте лимит в календаре.', 409)
+  const source = str(input.source, 30)
+  check(['Авито', 'Телефон', 'Мессенджер', 'Другое'].includes(source))
+  const phone = str(input.phone, 32)
+    .replace(/[\s()-]/g, '')
+    .replace(/^8/, '+7')
+  check(
+    !phone || /^\+7\d{10}$/.test(phone),
+    'Укажите телефон в формате +7 и 10 цифр или оставьте поле пустым',
+  )
+  const total = num(input.total, 0, 1000000000)
+  const paid = num(input.paid, 0, 1000000000)
+  check(paid <= total, 'Предоплата больше суммы заказа')
+  const address = str(input.address, 250)
+  const data = {
+    name: str(input.name, 70, 1),
+    phone,
+    source,
+    address,
+    delivery: !!address,
+    note: str(input.note, 800, 1),
+    items: [],
+    custom: true,
+    total,
+    demo: config().demo,
+    created: new Date().toISOString(),
+  }
+  const result = db
+    .prepare("INSERT INTO orders(day,load,status,paid,json,nonce) VALUES(?,?,'Подтверждён',?,?,?)")
+    .run(day, load, paid, JSON.stringify(data), nonce)
+  return { id: result.lastInsertRowid }
+}
 function order(input) {
   const nonce = str(input.nonce, 70, 20)
   const prior = db.prepare('SELECT id FROM orders WHERE nonce=?').get(nonce)
@@ -352,6 +392,11 @@ async function handle(req, res) {
     return send(res, { settings: config(), days: calendar(), orders, products: catalog() })
   }
   check(!get)
+  if (url === '/api/manual')
+    return send(
+      res,
+      transaction(() => manualOrder(b)),
+    )
   if (url === '/api/logout') {
     sessions.delete(sid)
     res.setHeader('Set-Cookie', 'session=' + cookie + '; Max-Age=0')
