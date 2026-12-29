@@ -1,3 +1,4 @@
+import { inks, portions, suggestedWeight, guestLine, messageLine } from './cake.js'
 import { $, all, h, api, money, dateText, icon, show, toast, monthGrid } from './ui.js'
 
 const dialog = $('dialog')
@@ -72,6 +73,82 @@ function stepper(n, index = '') {
   return `<div class="stepper"><button type="button" class="round" data-change="-1" data-index="${index}" aria-label="Уменьшить" ${n <= 1 ? 'disabled' : ''}>${icon('minus', 17)}</button><span>${n}</span>
     <button type="button" class="round" data-change="1" data-index="${index}" aria-label="Увеличить" ${n >= 50 ? 'disabled' : ''}>${icon('plus', 17)}</button></div>`
 }
+function cakeControls(p, current) {
+  const count = portions(p)
+  const initialInk = Object.hasOwn(inks, current.ink) ? current.ink : 'Вишня'
+  return `<div class="cake-count">
+  <div class="cake-fields"><label>Число гостей<input name="guests" type="number" min="1" max="${count * 10}" inputmode="numeric" placeholder="Например, 12" value="${h(current.guests || '')}"></label>
+  <label>Вес торта<select name="weight">${Array.from({ length: 19 }, (_, i) => 1 + i * 0.5)
+    .map(
+      (w) =>
+        `<option value="${w}" ${w === (current.weight || 1) ? 'selected' : ''}>${String(w).replace('.', ',')} кг</option>`,
+    )
+    .join('')}</select></label></div>
+  <small id="portions" aria-live="polite"></small></div>
+  <details class="lettering" ${current.inscription ? 'open' : ''}>
+  <summary>Надпись на торте ${icon('down', 17)}</summary>
+  <div class="stack">
+  <label>Текст надписи<input name="inscription" maxlength="40" value="${h(current.inscription)}" placeholder="С днём рождения!"></label>
+  <div class="ink-row" role="group" aria-label="Цвет надписи">${Object.entries(inks)
+    .map(
+      ([name, hex]) =>
+        `<label class="ink" title="${name}" style="--ink-color:${hex}"><input type="radio" name="ink" aria-label="${name}" value="${name}" ${name === initialInk ? 'checked' : ''}><span></span></label>`,
+    )
+    .join('')}<small id="ink-name"></small></div>
+  <div class="plaque"><span id="preview-text"></span></div>
+  <small>Эскиз надписи. Оформление и возможную доплату согласуем с Анной.</small></div>
+  </details>`
+}
+function attachCake(form, p, refresh) {
+  const { guests, weight, inscription, ink } = form.elements
+  function report() {
+    const n = Math.floor(Number(weight.value) * portions(p))
+    $('#portions').textContent = guests.validity.valid
+      ? 'Порций на торт — ' + n + ', примерно по ' + Math.round(1000 / portions(p)) + ' г.'
+      : 'От 1 до ' + portions(p) * 10 + ' гостей на торт. Для большего числа выберите несколько тортов.'
+    $('#portions').classList.toggle('error', !guests.validity.valid)
+  }
+  guests.oninput = () => {
+    if (guests.value && guests.validity.valid) weight.value = suggestedWeight(guests.valueAsNumber, p)
+    report()
+    refresh()
+  }
+  weight.onchange = () => {
+    if (guests.value && Number(weight.value) < suggestedWeight(guests.valueAsNumber, p)) guests.value = ''
+    report()
+  }
+  function draw() {
+    const preview = $('#preview-text')
+    preview.textContent = inscription.value.trim() || 'С днём рождения!'
+    preview.style.color = inks[ink.value]
+    preview.classList.toggle('sample', !inscription.value.trim())
+    $('#ink-name').textContent = ink.value
+  }
+  inscription.oninput = draw
+  all('[name=ink]', form).forEach((input) => (input.onchange = draw))
+  report()
+  draw()
+}
+function shareProduct(p) {
+  const button = $('#share')
+  const url = new URL('/?item=' + p.id, location.origin).href
+  button.onclick = async () => {
+    try {
+      if (navigator.share) {
+        await navigator.share({ title: p.name, url })
+        return
+      }
+      await navigator.clipboard.writeText(url)
+      button.textContent = 'Ссылка скопирована'
+    } catch (error) {
+      if (error.name === 'AbortError') return
+      const link = $('#copy-link')
+      link.value = url
+      link.hidden = false
+      link.select()
+    }
+  }
+}
 function detail(p, index = -1) {
   const current = cart[index] || {},
     weight = p.unit === 'кг'
@@ -79,7 +156,8 @@ function detail(p, index = -1) {
   show(
     `<div class="detail"><img src="${p.image}" alt="${h(p.name)}"><form id="product" class="stack">
   <div><h2>${h(p.name)}</h2><p>${h(p.description)}</p></div>
-  <strong>${money(p.price)} / ${h(p.unit)}</strong>
+  <div class="spread unit-price"><strong>${money(p.price)} / ${h(p.unit)}</strong><button class="link row" id="share" type="button">${icon('share', 17)} Поделиться</button></div>
+  <input id="copy-link" hidden readonly aria-label="Ссылка на изделие">
   ${
     p.options
       ? '<label>Начинка<select name="filling">' +
@@ -90,19 +168,9 @@ function detail(p, index = -1) {
         '</select></label>'
       : ''
   }
-  ${
-    weight
-      ? `<label>Вес торта<select name="weight">${Array.from({ length: 19 }, (_, i) => 1 + i * 0.5)
-          .map(
-            (w) =>
-              `<option value="${w}" ${w === (current.weight || 1) ? 'selected' : ''}>${String(w).replace('.', ',')} кг · примерно ${Math.round(w * 6)} порций</option>`,
-          )
-          .join('')}</select></label>`
-      : ''
-  }
-  <label>Пожелания<input name="text" maxlength="150" value="${h(current.text)}" placeholder="${weight ? 'Надпись, цвет или декор' : 'Например, к какому событию'}"></label>
-  <div class="spread"><b>Количество</b><div id="quantity"></div></div>
-  <button class="btn full" id="add"></button></form></div>`,
+  ${weight ? cakeControls(p, current) : ''}
+  <label>Пожелания<input name="text" maxlength="150" value="${h(current.text)}" placeholder="${weight ? 'Например, декор в пастельных тонах' : 'Например, к какому событию'}"></label>
+  <div class="buy"><div id="quantity" role="group" aria-label="Количество"></div><button class="btn" aria-live="polite" id="add"></button></div></form></div>`,
     'product',
   )
   const form = $('#product')
@@ -115,6 +183,9 @@ function detail(p, index = -1) {
     weight: Number(form.elements.weight?.value || 1),
     filling: form.elements.filling?.value || '',
     text: form.elements.text.value,
+    guests: Number(form.elements.guests?.value || 0),
+    inscription: form.elements.inscription?.value.trim() || '',
+    ink: form.elements.inscription?.value.trim() ? form.elements.ink.value : '',
   })
   function refresh() {
     $('#quantity').innerHTML = stepper(qty)
@@ -127,6 +198,8 @@ function detail(p, index = -1) {
       refresh()
     }
   }
+  shareProduct(p)
+  if (weight) attachCake(form, p, refresh)
   form.onchange = refresh
   refresh()
   form.onsubmit = (e) => {
@@ -147,7 +220,7 @@ function basket(msg = '') {
       .map((i, k) => {
         const p = product(i.id)
         return `<div class="cart-item"><div class="row"><img alt="" src="${p?.image || '/pony.svg'}"><div>
-      <button class="link" data-edit="${k}">${h(i.name)}</button><p>${i.unit === 'кг' ? i.weight + ' кг' : h(i.unit)} ${h(i.filling)}</p><small>${h(i.text)}</small>
+      <button class="link" data-edit="${k}">${h(i.name)}</button><p>${i.unit === 'кг' ? i.weight + ' кг' : h(i.unit)} ${h(i.filling)}</p><small>${[guestLine(i), messageLine(i), i.text].filter(Boolean).map(h).join('<br>')}</small>
       </div><button aria-label="Удалить" data-remove="${k}" class="round">${icon('close', 17)}</button></div>
       <div class="spread">${stepper(i.qty, k)}<b>${money(cost(i))}</b></div></div>`
       })
@@ -315,6 +388,9 @@ async function init() {
         price: p.price,
         unit: p.unit,
         weight: p.unit === 'кг' ? i.weight : 1,
+        guests: p.unit === 'кг' && i.guests && suggestedWeight(i.guests, p) <= i.weight ? i.guests : 0,
+        inscription: p.unit === 'кг' ? i.inscription || '' : '',
+        ink: p.unit === 'кг' ? i.ink || '' : '',
         filling: p.options.split('|').includes(i.filling) ? i.filling : p.options.split('|')[0],
       }
     })
@@ -386,5 +462,19 @@ async function init() {
   $('#privacy').onclick = () => show('<h2>Обработка данных</h2><p>' + privacy + '</p>')
   $('#callback').onclick = () => checkout(true)
   render()
+  const requested = new URL(location.href).searchParams.get('item')
+  if (requested) {
+    const p = product(Number(requested))
+    if (p) {
+      document.title = p.name + ' — ' + settings.brand
+      detail(p)
+    } else toast('Это изделие сейчас недоступно. Выберите другое в каталоге.')
+    const resetLink = () => {
+      history.replaceState(null, '', '/' + location.hash)
+      document.title = settings.brand + ' — торты и выпечка на заказ в Санкт-Петербурге'
+    }
+    if (dialog.open) dialog.addEventListener('close', resetLink, { once: true })
+    else resetLink()
+  }
 }
 init().catch(() => toast('Не удалось загрузить каталог. Обновите страницу.'))

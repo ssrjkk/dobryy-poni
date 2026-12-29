@@ -32,6 +32,7 @@ export async function api(url, data) {
   return result
 }
 const paths = {
+  share: 'M12 15V2m-5 5 5-5 5 5M6 10H4v11h16V10h-2',
   bag: 'M4 7h16l1 14H3L4 7ZM8 9V6a4 4 0 0 1 8 0v3',
   heart: 'M12 21C9 18 2 14 2 8.5 2 2 9 1 12 6c3-5 10-4 10 2.5C22 14 15 18 12 21Z',
   pin: 'M19.5 10C19.5 15 12 22 12 22S4.5 15 4.5 10a7.5 7.5 0 1 1 15 0ZM15 10a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z',

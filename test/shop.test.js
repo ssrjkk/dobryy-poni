@@ -11,7 +11,14 @@ test('Заявка, лимиты, права, статусы и восстано
   const dir = mkdtempSync('data/test-')
   const password = randomUUID()
   const server = spawn(process.execPath, ['server.js'], {
-    env: { PATH: process.env.PATH, HOST: '127.0.0.1', PORT: '0', DATA_DIR: dir, ADMIN_PASSWORD: password },
+    env: {
+      PUBLIC_URL: 'https://example.test',
+      PATH: process.env.PATH,
+      HOST: '127.0.0.1',
+      PORT: '0',
+      DATA_DIR: dir,
+      ADMIN_PASSWORD: password,
+    },
     stdio: ['ignore', 'pipe', 'inherit'],
   })
   t.after(async () => {
@@ -45,6 +52,10 @@ test('Заявка, лимиты, права, статусы и восстано
   await request('login', { password: 'incorrect' }, 401)
   await request('login', { password })
   const { days, products, settings } = await request('shop')
+  const sharedPage = async () => (await fetch(new URL('/?item=1', url))).text()
+  const card = await sharedPage()
+  assert.ok(card.includes('<title>' + products[0].name + ' — ' + settings.brand + '</title>'))
+  assert.ok(card.includes('https://example.test' + products[0].image))
   const day = days[5].day
   await request('day', { day, limit: 1 })
   const sample = {
@@ -61,6 +72,12 @@ test('Заявка, лимиты, права, статусы и восстано
   await request('order', { ...sample, items: [{ ...sample.items[0], price: 1 }] }, 409)
   await request('order', { ...sample, day: days[0].day }, 400)
   await request('order', { ...sample, consent: false }, 400)
+  await request('order', { ...sample, items: [{ ...sample.items[0], guests: 10 }] }, 409)
+  await request(
+    'order',
+    { ...sample, items: [{ ...sample.items[0], inscription: 'С праздником!', ink: 'неизвестный' }] },
+    400,
+  )
   const submit = (nonce) =>
     fetch(url + 'order', {
       headers: { 'X-Shop': 'pony', 'Content-Type': 'application/json' },
@@ -86,6 +103,7 @@ test('Заявка, лимиты, права, статусы и восстано
   await request('order', { ...sample, custom: true, day: days[6].day, items: [], note: 'Большой фуршет' })
   await request('product', { ...products[0], active: false })
   assert.equal((await request('shop')).products.length, products.length - 1)
+  assert.ok(!(await sharedPage()).includes(products[0].name))
   await request('settings', { ...settings, daily: 7 })
   const external = {
     nonce: randomUUID(),

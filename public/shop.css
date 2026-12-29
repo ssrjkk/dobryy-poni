@@ -393,7 +393,7 @@ h1 em {
 .detail > img {
   width: 100%;
   height: 100%;
-  max-height: 82dvh;
+  max-height: 92dvh;
   position: sticky;
   top: 0;
 }
@@ -724,5 +724,213 @@ h1 em {
     white-space: normal;
     max-width: 43vw;
     overflow-wrap: anywhere;
+  }
+}
+.detail {
+  grid-template-columns: 43% minmax(0, 1fr);
+}
+.detail form,
+.detail form > * {
+  min-width: 0;
+}
+.detail form {
+  grid-template-columns: minmax(0, 1fr);
+}
+.detail h2,
+.detail p,
+.detail strong {
+  overflow-wrap: anywhere;
+}
+.unit-price {
+  flex-wrap: wrap;
+}
+.unit-price button {
+  font-size: 13px;
+  gap: 6px;
+  min-height: 32px;
+}
+.cake-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+#portions {
+  display: block;
+  margin-top: 8px;
+  line-height: 1.45;
+}
+.lettering {
+  border-block: 1px solid var(--line);
+  font-size: 14px;
+}
+.lettering summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-weight: 700;
+  color: var(--wine);
+  min-height: 47px;
+  cursor: pointer;
+}
+.lettering summary::-webkit-details-marker {
+  display: none;
+}
+.lettering summary svg {
+  transition: transform 0.28s;
+}
+.lettering[open] summary svg {
+  transform: rotate(180deg);
+}
+.lettering[open] .stack {
+  animation: appear 0.32s ease-out;
+  padding: 2px 0 16px;
+  gap: 10px;
+  grid-template-columns: minmax(0, 1fr);
+}
+.ink-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.ink-row small {
+  margin-left: 6px;
+}
+.ink {
+  display: grid;
+  place-items: center;
+  position: relative;
+  width: 38px;
+  height: 40px;
+  cursor: pointer;
+}
+.ink input {
+  position: absolute;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+  margin: 0;
+  padding: 0;
+}
+.ink span {
+  pointer-events: none;
+  height: 27px;
+  width: 27px;
+  background: var(--ink-color);
+  border-radius: 50%;
+  box-shadow: inset 0 2px 4px #fff3;
+  transition:
+    box-shadow 0.3s,
+    transform 0.28s;
+}
+.ink input:checked + span {
+  box-shadow:
+    0 0 0 3px var(--paper),
+    0 0 0 4.5px var(--ink-color);
+}
+.ink input:focus-visible + span {
+  outline: 2px solid #222;
+  outline-offset: 6px;
+}
+.ink:hover span {
+  transform: scale(1.05);
+}
+.plaque {
+  display: grid;
+  place-items: center;
+  background: radial-gradient(ellipse at center, #fffbef 30%, #f8e9d4);
+  padding: 17px 9%;
+  min-height: 94px;
+  border: 1px solid #dcbf9f;
+  border-radius: 60px;
+  outline: 1px dashed #d4b28d;
+  outline-offset: -7px;
+  box-shadow:
+    0 3px 1px #e6d3bc,
+    0 6px 12px #643c2312,
+    inset 0 3px 5px #fff8;
+}
+#preview-text {
+  font:
+    600 clamp(26px, 3vw, 36px) / 1 Caveat,
+    cursive;
+  transition: color 0.4s;
+  text-align: center;
+  overflow-wrap: anywhere;
+  transform: rotate(-3deg);
+  text-shadow: 0 1px #fff;
+}
+#preview-text.sample {
+  opacity: 0.6;
+}
+@media (max-width: 720px) {
+  .ink-row {
+    gap: 1px;
+  }
+  .ink {
+    width: 35px;
+  }
+  .ink-row small {
+    margin-left: 3px;
+  }
+  .detail > img {
+    height: 27dvh;
+  }
+  .detail .stack {
+    gap: 13px;
+  }
+  .unit-price {
+    gap: 5px;
+  }
+}
+.product .dismiss {
+  position: sticky;
+  top: 12px;
+  margin: 0 12px -38px auto;
+  box-shadow: 0 2px 6px #39241e12;
+}
+.detail #product {
+  padding-bottom: 0;
+  scroll-margin-bottom: 95px;
+}
+.buy {
+  position: sticky;
+  bottom: 0;
+  background: var(--paper);
+  box-shadow: 0 -10px 12px -10px #39241e18;
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  padding: 14px 0 20px;
+  z-index: 2;
+  border-top: 1px solid var(--line);
+}
+.buy .btn {
+  flex: 1;
+  padding-inline: 12px;
+}
+.detail :is(input, select, summary) {
+  scroll-margin-block: 65px 110px;
+}
+.detail .stepper {
+  gap: 10px;
+  font-size: 15px;
+}
+@media (max-width: 720px) {
+  .buy {
+    gap: 12px;
+    padding: 10px 0 14px;
+  }
+  .buy .btn {
+    font-size: 13px;
+    padding: 10px 5px;
+  }
+  .detail .stepper {
+    gap: 7px;
+  }
+  .detail .stepper button {
+    width: 34px;
+    height: 34px;
   }
 }

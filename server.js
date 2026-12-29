@@ -1,3 +1,4 @@
+import { inks, suggestedWeight } from './public/cake.js'
 import { createServer } from 'node:http'
 import { readFileSync, writeFileSync, existsSync } from 'node:fs'
 import { randomBytes, timingSafeEqual, scryptSync } from 'node:crypto'
@@ -153,10 +154,33 @@ function order(input) {
     const filling = str(i.filling, 300),
       text = str(i.text, 150)
     check(p.options.split('|').includes(filling), 'Проверьте начинку')
+    const guests = num(i.guests ?? 0, 0, 200)
+    const inscription = str(i.inscription ?? '', 40)
+    const ink = str(i.ink ?? '', 20)
+    check(p.unit === 'кг' || (!guests && !inscription && !ink), 'Оформление доступно только для тортов')
+    check(inscription ? Object.hasOwn(inks, ink) : !ink, 'Проверьте цвет надписи')
+    check(
+      !guests || weight >= suggestedWeight(guests, p),
+      'Проверьте вес торта для указанного числа гостей.',
+      409,
+    )
     const cost = Math.round(p.price * weight) * qty
     total += cost
     load += p.load * qty
-    return { name: p.name, id: p.id, unit: p.unit, qty, weight, price: p.price, cost, filling, text }
+    return {
+      name: p.name,
+      id: p.id,
+      unit: p.unit,
+      qty,
+      weight,
+      price: p.price,
+      cost,
+      filling,
+      text,
+      guests,
+      inscription,
+      ink,
+    }
   })
   reserve(input.day, load)
   const json = JSON.stringify({
@@ -201,6 +225,7 @@ function edit(url, b) {
       unit: str(b.unit, 24, 1),
       description: str(b.description, 900, 1),
       options,
+      portions: num(b.portions ?? 6, 2, 20),
       active: b.active === true,
       load: num(b.load, 1, 50),
       image: photo(b.image),
@@ -314,6 +339,48 @@ async function notify(id) {
       { Authorization: MAX_TOKEN },
     )
 }
+function html(value) {
+  return String(value).replace(
+    /[&<>"']/g,
+    (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[ch],
+  )
+}
+// Metadata for previews in messengers that do not execute storefront JavaScript.
+function storefront(query) {
+  const productId = Number(new URLSearchParams(query).get('item'))
+  const item = productId ? catalog().find((p) => p.active && p.id === productId) : null
+  const settings = config()
+  const title = html(
+    item
+      ? item.name + ' — ' + settings.brand
+      : settings.brand + ' — торты и выпечка на заказ в Санкт-Петербурге',
+  )
+  const description = html(
+    item
+      ? item.price.toLocaleString('ru-RU') + ' ₽ / ' + item.unit + '. ' + item.description
+      : settings.intro,
+  )
+  const tags = [
+    `<title>${title}</title>`,
+    `<meta name="description" content="${description}">`,
+    `<meta property="og:title" content="${title}">`,
+    `<meta property="og:description" content="${description}">`,
+    '<meta property="og:type" content="website">',
+  ]
+  if (process.env.PUBLIC_URL) {
+    const base = new URL(process.env.PUBLIC_URL)
+    if (base.protocol === 'https:') {
+      const canonical = html(new URL(item ? '/?item=' + item.id : '/', base))
+      const image = html(new URL(item?.image || settings.hero[0], base))
+      tags.push(
+        `<link rel="canonical" href="${canonical}">`,
+        `<meta property="og:url" content="${canonical}">`,
+        `<meta property="og:image" content="${image}">`,
+      )
+    }
+  }
+  return readFileSync('public/index.html', 'utf8').replace('<!-- store-meta -->', () => tags.join('\n'))
+}
 async function handle(req, res) {
   res.setHeader('X-Content-Type-Options', 'nosniff')
   res.setHeader('Referrer-Policy', 'no-referrer')
@@ -342,6 +409,7 @@ async function handle(req, res) {
     const ext = file.split('.').pop()
     if (ext === 'html' && (config().demo || file === '/admin.html'))
       res.setHeader('X-Robots-Tag', 'noindex, nofollow')
+    if (file === '/index.html') return send(res, storefront(req.url.split('?')[1]), types.html)
     if (['webp', 'ttf'].includes(ext)) res.setHeader('Cache-Control', 'public, max-age=86400')
     return send(res, readFileSync('public' + file), types[ext])
   }

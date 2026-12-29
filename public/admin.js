@@ -1,3 +1,4 @@
+import { portions, guestLine, messageLine } from './cake.js'
 import { $, all, h, api, money, dateText, icon, show, toast, monthGrid } from './ui.js'
 const view = $('section'),
   modal = $('dialog')
@@ -149,7 +150,7 @@ function order(id) {
   const o = orders.find((o) => o.id === id)
   show(`<h2>Заказ №${id}</h2><form class="stack">
     <div><b>${h(o.name)} · ${h(o.source || 'Сайт')}${o.phone ? ` · <a class="link" href="tel:${o.phone}">${o.phone}</a>` : ''}</b><p>${o.delivery ? 'Доставка · ' + h(o.address) : 'Самовывоз'}</p><small>Создан ${new Date(o.created).toLocaleString('ru-RU', { timeZone: 'Europe/Moscow' })} МСК ${o.demo ? '· Тест' : ''}</small></div>
-    ${o.items.map((i) => `<div class="line"><strong>${h(i.name)} × ${i.qty} · ${money(i.cost)}</strong><p>${i.unit === 'кг' ? i.weight + ' кг' : h(i.unit)} ${h(i.filling)}</p><p>${h(i.text)}</p></div>`).join('')}
+    ${o.items.map((i) => `<div class="line"><strong>${h(i.name)} × ${i.qty} · ${money(i.cost)}</strong><p>${i.unit === 'кг' ? i.weight + ' кг' : h(i.unit)} ${h(i.filling)}</p><p>${[guestLine(i), messageLine(i), i.text].filter(Boolean).map(h).join('<br>')}</p></div>`).join('')}
     <div class="line">${o.custom ? o.note : ''}<p>${h(o.note)}</p></div>
     <label>Статус<select name="status">${options(statuses, o.status)}</select></label>
     <div class="pair">${input('Дата получения', 'day', o.day, 'date', 'required')}${input('Нагрузка', 'load', o.load, 'number', 'min="1" max="100" required')}</div>
@@ -168,7 +169,9 @@ function planner() {
   const plan = new Map()
   for (const o of dayOrders)
     for (const i of o.items) {
-      const key = [i.name, i.filling, i.unit === 'кг' ? i.weight + ' кг' : i.unit].filter(Boolean).join(' · ')
+      const key = [i.name, i.filling, messageLine(i), i.unit === 'кг' ? i.weight + ' кг' : i.unit]
+        .filter(Boolean)
+        .join(' · ')
       plan.set(key, (plan.get(key) || 0) + i.qty)
     }
   view.innerHTML = `<h2>Календарь</h2><div class="two"><div class="box">
@@ -240,11 +243,16 @@ function edit(p = { unit: 'шт.', load: 1, active: true }) {
   <datalist id="cats">${options([...new Set(products.map((p) => p.category))])}</datalist>
   <div class="pair">${input('Цена, ₽', 'price', p.price, 'number', 'required min="1" max="1000000"')}${input('За что', 'unit', p.unit, 'text', 'required maxlength="24"')}</div>
   <small>Укажите «кг» для выбора веса. Для наборов укажите, например, «6 шт.».</small>
+  <div id="serving-setting">${input('Порций на 1 кг для расчёта веса', 'portions', portions(p), 'number', 'min="2" max="20" required')}</div>
   ${area('Описание', 'description', p.description, 900)}
   ${input('Начинки через знак |', 'options', p.options, 'text', 'maxlength="300"')}
   ${input('Мест в календаре на одно изделие или набор', 'load', p.load, 'number', 'min="1" max="50" required')}
   ${check('Показывать на сайте', 'active', p.active)}${submit()}</form>`)
   previews()
+  const unit = $('[name=unit]', modal)
+  const togglePortions = () => ($('#serving-setting').hidden = unit.value.trim() !== 'кг')
+  unit.oninput = togglePortions
+  togglePortions()
   bind($('form', modal), async (b) =>
     save('product', { ...b, id: p.id, image: await photo(b.image, p.image) }),
   )
