@@ -934,3 +934,171 @@ h1 em {
     height: 34px;
   }
 }
+#ideas {
+  padding-bottom: clamp(42px, 6vw, 105px);
+}
+.album-head {
+  margin-bottom: 2.35vw;
+}
+.album-panel {
+  display: grid;
+  grid-template-columns: 55% minmax(0, 1fr);
+  background: #77303d;
+  color: var(--paper);
+  overflow: hidden;
+  border-radius: 26px;
+}
+.album-frame {
+  position: relative;
+  min-height: clamp(400px, 33vw, 600px);
+  overflow: hidden;
+}
+.album-frame > img {
+  width: 100%;
+  height: 100%;
+  position: absolute;
+  inset: 0;
+  object-fit: cover;
+}
+.album-frame > small {
+  position: absolute;
+  bottom: 15px;
+  left: 18px;
+  color: white;
+  font-size: 12px;
+  background: #351c1869;
+  backdrop-filter: blur(8px);
+  padding: 4px 11px;
+  border-radius: 16px;
+}
+.album-copy {
+  padding: clamp(28px, 3.8vw, 66px);
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: flex-start;
+  overflow-wrap: anywhere;
+  gap: clamp(20px, 2.1vw, 36px);
+}
+.occasion {
+  font: 500 clamp(23px, 2vw, 34px) / 1.2 Caveat;
+  color: #ffd9be;
+  margin-bottom: 12px;
+}
+#album-text h3 {
+  font-size: clamp(38px, 3.8vw, 66px);
+  line-height: 1.04;
+}
+#album-text p {
+  color: #ffede5;
+  font-size: clamp(15px, 1.15vw, 19px);
+  margin-top: 16px;
+}
+.album-copy .btn {
+  background: var(--paper);
+  color: #77303d;
+}
+.album-copy .btn:hover {
+  border-color: var(--paper);
+}
+#thumbs {
+  position: relative;
+  display: flex;
+  gap: 10px;
+  overflow-x: auto;
+  max-width: 100%;
+  padding-block: 3px;
+  scrollbar-width: thin;
+  scrollbar-color: #fff9 transparent;
+}
+#thumbs button {
+  border: 1.5px solid transparent;
+  padding: 3px;
+  border-radius: 14px;
+  opacity: 0.67;
+  flex: none;
+}
+#thumbs img {
+  width: clamp(50px, 5vw, 85px);
+  aspect-ratio: 1.26;
+  object-fit: cover;
+  border-radius: 10px;
+}
+#thumbs button:is([aria-pressed='true'], :hover) {
+  opacity: 1;
+  border-color: #fff8ee;
+}
+#thumbs button:focus-visible {
+  outline-offset: -3px;
+  outline-color: var(--paper);
+}
+.reference {
+  background: var(--tint);
+  padding: 10px;
+  border-radius: 14px;
+}
+.reference img {
+  width: 72px;
+  height: 60px;
+  border-radius: 10px;
+}
+.reference div {
+  flex: 1;
+  overflow-wrap: anywhere;
+}
+.reference b {
+  display: block;
+}
+@media (min-width: 941px) and (max-width: 1160px) {
+  nav {
+    gap: 16px;
+  }
+}
+@media (max-width: 900px) {
+  .album-panel {
+    grid-template-columns: 48% minmax(0, 1fr);
+  }
+}
+@media (max-width: 720px) {
+  .album-panel {
+    display: block;
+    border-radius: 20px;
+  }
+  .album-frame {
+    min-height: 0;
+    aspect-ratio: 1.5;
+  }
+  .album-head {
+    margin-bottom: 20px;
+    align-items: flex-end;
+  }
+  .album-head h2 {
+    max-width: 7em;
+    font-size: 36px;
+  }
+  .album-head .row {
+    gap: 7px;
+  }
+  .album-copy {
+    padding: 22px;
+  }
+  .album-copy .btn {
+    width: 100%;
+  }
+  .album-frame > small {
+    font-size: 10px;
+    left: 12px;
+    bottom: 12px;
+  }
+  #thumbs {
+    gap: 7px;
+    margin-inline: auto;
+  }
+  #album-text p {
+    font-size: 14px;
+    margin-top: 12px;
+  }
+  .occasion {
+    margin-bottom: 8px;
+  }
+}

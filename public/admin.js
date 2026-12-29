@@ -2,13 +2,14 @@ import { portions, guestLine, messageLine } from './cake.js'
 import { $, all, h, api, money, dateText, icon, show, toast, monthGrid } from './ui.js'
 const view = $('section'),
   modal = $('dialog')
-const tabs = ['Заказы', 'Календарь', 'Каталог', 'Клиенты', 'Настройки']
+const tabs = ['Заказы', 'Календарь', 'Каталог', 'Клиенты', 'Настройки', 'Галерея']
 const statuses = ['Новый', 'Подтверждён', 'Готовится', 'Готов', 'Выдан', 'Отменён']
 const options = (list, v) => list.map((s) => `<option ${v === s ? 'selected' : ''}>${h(s)}</option>`).join('')
 let page = 0,
   orders = [],
   settings = {},
   products = [],
+  examples = [],
   days = [],
   selected = '',
   month = 0
@@ -50,7 +51,7 @@ function login() {
 }
 async function load() {
   try {
-    ;({ orders, settings, products, days } = await api('admin'))
+    ;({ orders, settings, products, days, examples } = await api('admin'))
     if (!days.some((d) => d.day === selected)) selected = days[0].day
     $('#exit').hidden = false
     $('nav').innerHTML = tabs.map((s, i) => `<button data-tab="${i}">${s}</button>`).join('')
@@ -79,9 +80,12 @@ async function save(route, b) {
 }
 function paint() {
   all('[data-tab]').forEach((el, i) => el.classList.toggle('selected', page === i))
-  ;[inbox, planner, items, customers, setup][page]()
+  ;[inbox, planner, items, customers, setup, album][page]()
 }
-const lines = (o) => (o.custom ? o.note : o.items.map((i) => i.name + ' × ' + i.qty).join(', '))
+const lines = (o) =>
+  o.custom
+    ? [o.example?.title, o.note].filter(Boolean).join(' · ')
+    : o.items.map((i) => i.name + ' × ' + i.qty).join(', ')
 function list(arr) {
   return (
     '<div class="list">' +
@@ -150,8 +154,9 @@ function order(id) {
   const o = orders.find((o) => o.id === id)
   show(`<h2>Заказ №${id}</h2><form class="stack">
     <div><b>${h(o.name)} · ${h(o.source || 'Сайт')}${o.phone ? ` · <a class="link" href="tel:${o.phone}">${o.phone}</a>` : ''}</b><p>${o.delivery ? 'Доставка · ' + h(o.address) : 'Самовывоз'}</p><small>Создан ${new Date(o.created).toLocaleString('ru-RU', { timeZone: 'Europe/Moscow' })} МСК ${o.demo ? '· Тест' : ''}</small></div>
+    ${o.example ? `<div class="line"><strong>${h(o.example.occasion)} · ${h(o.example.title)}</strong><a href="${o.example.image}" target="_blank" rel="noopener"><img class="request-image" src="${o.example.image}" alt="Открыть выбранный пример"></a><small>${h(o.example.description)}</small></div>` : ''}
     ${o.items.map((i) => `<div class="line"><strong>${h(i.name)} × ${i.qty} · ${money(i.cost)}</strong><p>${i.unit === 'кг' ? i.weight + ' кг' : h(i.unit)} ${h(i.filling)}</p><p>${[guestLine(i), messageLine(i), i.text].filter(Boolean).map(h).join('<br>')}</p></div>`).join('')}
-    <div class="line">${o.custom ? o.note : ''}<p>${h(o.note)}</p></div>
+    <div class="line">${o.custom ? [o.example?.title, o.note].filter(Boolean).join(' · ') : ''}<p>${h(o.note)}</p></div>
     <label>Статус<select name="status">${options(statuses, o.status)}</select></label>
     <div class="pair">${input('Дата получения', 'day', o.day, 'date', 'required')}${input('Нагрузка', 'load', o.load, 'number', 'min="1" max="100" required')}</div>
     <div class="pair">${input('Сумма, ₽', 'total', o.total, 'number', 'min="0" required')}${input('Оплачено, ₽', 'paid', o.paid, 'number', 'min="0" required')}</div>
@@ -255,6 +260,29 @@ function edit(p = { unit: 'шт.', load: 1, active: true }) {
   togglePortions()
   bind($('form', modal), async (b) =>
     save('product', { ...b, id: p.id, image: await photo(b.image, p.image) }),
+  )
+}
+function album() {
+  view.innerHTML = `<div class="heading"><h2>Галерея</h2><button id="new-example" class="btn">Добавить фото ${icon('plus')}</button></div>
+  <div class="stack"><p>Загрузите свои фотографии и расставьте их по порядку. Вне деморежима на сайте видны только загруженные вами работы.</p>
+  <div class="list">${examples.map((g) => `<button class="box" data-example="${g.id}"><img src="${g.image}" alt=""><div class="info"><b>${h(g.title)}</b><small>${h(g.occasion)} · ${!g.active ? 'Скрыто' : g.image.startsWith('/images/') ? 'Только для демонстрации' : 'В галерее'}</small></div><strong>№ ${g.position}</strong></button>`).join('')}</div></div>`
+  $('#new-example').onclick = () => editExample({ active: true, position: examples.length + 1 })
+  all('[data-example]').forEach(
+    (b) => (b.onclick = () => editExample(examples.find((g) => g.id === +b.dataset.example))),
+  )
+}
+function editExample(g) {
+  show(`<h2>${g.id ? 'Изменить пример' : 'Новый пример'}</h2><form class="stack">
+  ${file('Фото', 'image', g.image)}
+  ${input('Повод', 'occasion', g.occasion, 'text', 'required maxlength="42"')}
+  ${input('Название', 'title', g.title, 'text', 'required maxlength="60"')}
+  ${area('Описание', 'description', g.description, 350)}
+  ${input('Порядок показа', 'position', g.position, 'number', 'min="1" max="999" required')}
+  ${check('Показывать на сайте', 'active', g.active)}
+  ${submit()}</form>`)
+  previews()
+  bind($('form', modal), async (b) =>
+    save('example', { ...b, id: g.id, image: await photo(b.image, g.image) }),
   )
 }
 function customers() {

@@ -2,7 +2,7 @@ import { DatabaseSync, backup } from 'node:sqlite'
 import { mkdirSync, readdirSync, unlinkSync, renameSync, statSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { randomUUID } from 'node:crypto'
-import { products, settings, reviewDefaults } from './seed.js'
+import { products, settings, reviewDefaults, examples } from './seed.js'
 process.umask(0o077)
 export const dir = resolve(process.env.DATA_DIR || 'data')
 mkdirSync(dir, { recursive: true })
@@ -10,6 +10,7 @@ export const db = new DatabaseSync(dir + '/shop.sqlite')
 db.exec(`PRAGMA journal_mode=WAL;
  PRAGMA busy_timeout=5000;
  CREATE TABLE IF NOT EXISTS config(id INTEGER PRIMARY KEY,json TEXT);
+ CREATE TABLE IF NOT EXISTS gallery(id INTEGER PRIMARY KEY,json TEXT);
  CREATE TABLE IF NOT EXISTS product(id INTEGER PRIMARY KEY,json TEXT);
  CREATE TABLE IF NOT EXISTS capacity(day TEXT PRIMARY KEY,limitNum INTEGER);
  CREATE TABLE IF NOT EXISTS photo(id TEXT PRIMARY KEY,body BLOB);
@@ -27,6 +28,10 @@ export function transaction(fn) {
   }
 }
 transaction(() => {
+  if (!db.prepare('SELECT id FROM gallery').get()) {
+    for (const example of examples)
+      db.prepare('INSERT INTO gallery(json) VALUES(?)').run(JSON.stringify(example))
+  }
   if (!db.prepare('SELECT id FROM config').get()) {
     db.prepare('INSERT INTO config VALUES(1,?)').run(JSON.stringify(settings))
     for (const item of products) db.prepare('INSERT INTO product(json) VALUES(?)').run(JSON.stringify(item))
@@ -36,6 +41,15 @@ export const config = () => ({
   ...reviewDefaults,
   ...JSON.parse(db.prepare('SELECT json FROM config').get().json),
 })
+export function gallery(admin = false) {
+  const demo = config().demo
+  return db
+    .prepare('SELECT * FROM gallery')
+    .all()
+    .map((row) => ({ id: row.id, ...JSON.parse(row.json) }))
+    .filter((g) => admin || (g.active && (demo || g.image.startsWith('/photo/'))))
+    .sort((a, b) => a.position - b.position || a.id - b.id)
+}
 export const catalog = () =>
   db
     .prepare('SELECT * FROM product ORDER BY id')

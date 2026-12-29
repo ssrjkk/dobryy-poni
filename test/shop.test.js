@@ -123,10 +123,29 @@ test('Заявка, лимиты, права, статусы и восстано
   await request('manual', { ...external, nonce: randomUUID(), load: 6 }, 409)
   await request('manual', { ...external, nonce: randomUUID(), day }, 409)
   assert.equal((await request('admin')).orders[0].status, 'Подтверждён')
+  const { examples } = await request('shop')
+  assert.equal(examples.length, 4)
+  const ref = {
+    ...sample,
+    custom: true,
+    day: days[10].day,
+    items: [],
+    exampleId: examples[0].id,
+    exampleImage: examples[0].image,
+    nonce: randomUUID(),
+  }
+  await request('order', { ...ref, exampleImage: examples[1].image }, 409)
+  await request('order', ref)
+  await request('example', { ...examples[0], active: false, title: 'Изменённый пример' })
+  assert.equal((await request('shop')).examples.length, 3)
+  assert.equal((await request('admin')).orders[0].example.title, examples[0].title)
+  await request('order', { ...ref, nonce: randomUUID() }, 409)
+  await request('settings', { ...settings, demo: false })
+  assert.equal((await request('shop')).examples.length, 0)
   const { file } = await request('backup', {})
   const copy = new DatabaseSync(dir + '/backups/' + file, { readOnly: true })
   assert.equal(copy.prepare('PRAGMA integrity_check').get().integrity_check, 'ok')
-  assert.equal(copy.prepare('SELECT count(*) n FROM orders').get().n, 3)
+  assert.equal(copy.prepare('SELECT count(*) n FROM orders').get().n, 4)
   copy.close()
   await request('logout', {})
   await request('admin', undefined, 401)

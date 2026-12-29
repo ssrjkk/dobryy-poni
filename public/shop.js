@@ -236,11 +236,12 @@ function basket(msg = '') {
 }
 function calendar(back = null, custom = false) {
   const need = custom ? 1 : load()
+  const chosen = custom ? draft.customDay || day : day
   const months = [...new Set(days.map((d) => d.day.slice(0, 7)))]
-  let month = Math.max(0, months.indexOf((day || days.find((d) => d.free >= need)?.day || '').slice(0, 7)))
+  let month = Math.max(0, months.indexOf((chosen || days.find((d) => d.free >= need)?.day || '').slice(0, 7)))
   function paint() {
     show(`<h2>Свободные даты</h2><p>Выберите день получения. Зачёркнутые даты недоступны для ${cart.length && !custom ? 'вашей корзины' : 'заказа'}.</p>
-    ${monthGrid(days, month, false, need, day)}
+    ${monthGrid(days, month, false, need, chosen)}
     ${days.some((d) => d.free >= need) ? '' : '<p class="error">Нет подходящих дат. Уменьшите количество или обсудите заказ с Анной.</p>'}
     ${back ? '<button id="back" class="link">Вернуться к заявке</button>' : ''}`)
     all('[data-month]').forEach(
@@ -269,16 +270,80 @@ function calendar(back = null, custom = false) {
   }
   paint()
 }
-function checkout(custom, msg = '') {
-  const date = custom ? draft.customDay : day
+function gallery(examples) {
+  if (!examples?.length) return
+  $('#ideas').hidden = $('nav a[href="#ideas"]').hidden = false
+  const thumbs = $('#thumbs'),
+    frame = $('.album-frame'),
+    copy = $('#album-text')
+  const cover = $('img', frame)
+  let current = 0
+  thumbs.innerHTML = examples
+    .map(
+      (g, i) =>
+        `<button aria-label="${h(g.title)}" data-index="${i}"><img loading="lazy" src="${g.image}" alt=""></button>`,
+    )
+    .join('')
+  function choose(n, animate = true) {
+    current = (n + examples.length) % examples.length
+    const g = examples[current]
+    cover.src = g.image
+    cover.alt = g.title
+    $('small', frame).hidden = !g.image.startsWith('/images/')
+    copy.innerHTML = `<div class="occasion">${h(g.occasion)}</div><h3>${h(g.title)}</h3><p>${h(g.description)}</p>`
+    all('button', thumbs).forEach((b, i) => b.setAttribute('aria-pressed', String(i === current)))
+    const active = thumbs.children[current]
+    if (animate) {
+      const motion = !matchMedia('(prefers-reduced-motion: reduce)').matches
+      thumbs.scrollTo({
+        left: active.offsetLeft - (thumbs.clientWidth - active.offsetWidth) / 2,
+        behavior: motion ? 'smooth' : 'instant',
+      })
+      if (motion) {
+        cover.animate(
+          [
+            { opacity: 0.55, transform: 'scale(1.05)' },
+            { opacity: 1, transform: 'none' },
+          ],
+          { duration: 570, easing: 'ease-out' },
+        )
+        copy.animate(
+          [
+            { opacity: 0.3, transform: 'translateY(8px)' },
+            { opacity: 1, transform: 'none' },
+          ],
+          { duration: 350, easing: 'ease-out' },
+        )
+      }
+    }
+  }
+  $('#before').parentElement.hidden = thumbs.hidden = examples.length < 2
+  $('#before').onclick = () => choose(current - 1)
+  $('#after').onclick = () => choose(current + 1)
+  all('button', thumbs).forEach((b, i) => (b.onclick = () => choose(i)))
+  $('#like-this').onclick = () => checkout(true, '', examples[current])
+  let start
+  frame.ontouchstart = (e) => (start = e.touches[0])
+  frame.ontouchend = (e) => {
+    if (!start) return
+    const dx = e.changedTouches[0].clientX - start.clientX
+    if (Math.abs(dx) > 55 && Math.abs(e.changedTouches[0].clientY - start.clientY) < 40)
+      choose(current - Math.sign(dx))
+    start = null
+  }
+  choose(0, false)
+}
+function checkout(custom, msg = '', example = null) {
+  const date = custom ? draft.customDay || day : day
   show(`<h2>${custom ? 'Обсудить заказ' : 'Оформление'}</h2><form class="stack" id="order">
     ${settings.demo ? '<p class="demo">Демоверсия. Используйте вымышленные данные. Заявка сохранится только в тестовой панели.</p>' : ''}
+    ${example ? `<div class="reference row"><img src="${example.image}" alt=""><div><small>${h(example.occasion)}</small><b>${h(example.title)}</b></div><button type="button" class="round" id="remove-ref" aria-label="Убрать пример">${icon('close', 17)}</button></div>` : ''}
     <label>Дата получения<button type="button" id="pick" class="field spread">${date ? dateText(date, true) : 'Выберите дату'} ${icon('calendar')}</button></label>
     <div class="pair"><label>Имя<input required name="name" autocomplete="given-name" minlength="2" maxlength="70"></label>
     <label>Телефон<input type="tel" autocomplete="tel" required name="phone" maxlength="32" placeholder="+7 999 123-45-67"></label></div>
     <label>Как получить<select name="delivery"><option value="no">Самовывоз · м. Озерки</option><option value="yes">Доставка по Петербургу</option></select></label>
     <label id="address">Адрес доставки<input name="address" maxlength="250" minlength="5" autocomplete="street-address" placeholder="Улица, дом, квартира"></label>
-    <label>${custom ? 'Расскажите о заказе' : 'Комментарий'}<textarea name="note" maxlength="800" placeholder="Повод, число гостей, пожелания по времени" ${custom ? 'required minlength="5"' : ''}></textarea></label>
+    <label>${example ? 'Что изменить в этом примере?' : custom ? 'Расскажите о заказе' : 'Комментарий'}<textarea name="note" maxlength="800" placeholder="Повод, число гостей, пожелания по времени" ${custom && !example ? 'required minlength="5"' : ''}></textarea></label>
     <details><summary>Как обрабатываются данные</summary><small>${privacy}</small></details>
     <label class="row"><input type="checkbox" name="consent" required>Согласен на обработку данных для связи по заявке</label>
     ${custom ? '' : '<b>Без доставки и доплат · ' + money(total()) + '</b>'}
@@ -297,17 +362,20 @@ function checkout(custom, msg = '') {
   }
   form.oninput = update
   update()
+  if (example) $('#remove-ref').onclick = () => checkout(true)
   if (!custom) $('#back').onclick = () => basket()
-  $('#pick').onclick = () => calendar(() => checkout(custom), custom)
+  $('#pick').onclick = () => calendar(() => checkout(custom, '', example), custom)
   form.onsubmit = async (e) => {
     e.preventDefault()
     update()
-    if (!date) return calendar(() => checkout(custom), custom)
+    if (!date) return calendar(() => checkout(custom, '', example), custom)
     const submit = $('[type=submit]', form)
     submit.disabled = true
     try {
       const { id } = await api('order', {
         ...draft,
+        exampleId: example?.id,
+        exampleImage: example?.image,
         nonce,
         custom,
         day: date,
@@ -336,7 +404,7 @@ function checkout(custom, msg = '') {
         if (custom) draft.customDay = ''
         day = ''
         save()
-        checkout(custom, error.message)
+        checkout(custom, error.message, example)
       } else $('.error', form).textContent = error.message
     }
   }
@@ -377,6 +445,7 @@ document.addEventListener('click', (e) => {
 async function init() {
   const data = await api('shop')
   ;({ products, settings, days } = data)
+  gallery(data.examples)
   const before = JSON.stringify(cart)
   cart = cart
     .filter((i) => product(i.id))
@@ -462,6 +531,10 @@ async function init() {
   $('#privacy').onclick = () => show('<h2>Обработка данных</h2><p>' + privacy + '</p>')
   $('#callback').onclick = () => checkout(true)
   render()
+  if (location.hash === '#ideas' && !$('#ideas').hidden) {
+    await document.fonts.ready
+    $('#ideas').scrollIntoView({ behavior: 'instant' })
+  }
   const requested = new URL(location.href).searchParams.get('item')
   if (requested) {
     const p = product(Number(requested))

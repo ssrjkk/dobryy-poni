@@ -17,8 +17,8 @@
           ><img src="/pony.svg" width="60" alt="" /><span data-brand>Добрый пони</span></a
         >
         <nav>
-          <a href="#catalog">Каталог</a><a href="#about">Обо мне</a><a href="#how">Как заказать</a
-          ><a href="#reviews">Отзывы</a><a href="#contacts">Контакты</a>
+          <a href="#catalog">Каталог</a><a href="#ideas" hidden>Галерея</a><a href="#about">Обо мне</a
+          ><a href="#how">Как заказать</a><a href="#reviews">Отзывы</a><a href="#contacts">Контакты</a>
         </nav>
         <div class="tools">
           <button id="saved" aria-label="Избранное">
@@ -76,6 +76,27 @@
           <div class="filters"></div>
         </div>
         <div id="items" class="grid"></div>
+      </section>
+      <section id="ideas" aria-label="Галерея" hidden>
+        <div class="wrap">
+          <div class="spread album-head">
+            <h2>Идеи для праздника</h2>
+            <div class="row">
+              <button id="before" class="round" data-icon="left" aria-label="Предыдущий пример"></button>
+              <button id="after" class="round" data-icon="right" aria-label="Следующий пример"></button>
+            </div>
+          </div>
+          <div class="album-panel">
+            <div class="album-frame">
+              <img alt="" loading="lazy" /><small hidden>Демонстрационная иллюстрация</small>
+            </div>
+            <div class="album-copy">
+              <div aria-live="polite" aria-atomic="true" id="album-text"></div>
+              <button class="btn" id="like-this">Хочу похожее <span data-icon="right"></span></button>
+              <div id="thumbs" aria-label="Выберите пример"></div>
+            </div>
+          </div>
+        </div>
       </section>
       <section id="about">
         <div class="wrap story">

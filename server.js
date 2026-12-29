@@ -2,7 +2,7 @@ import { inks, suggestedWeight } from './public/cake.js'
 import { createServer } from 'node:http'
 import { readFileSync, writeFileSync, existsSync } from 'node:fs'
 import { randomBytes, timingSafeEqual, scryptSync } from 'node:crypto'
-import { catalog, config, transaction, db, dir, snapshot, backupIfDue } from './store.js'
+import { catalog, gallery, config, transaction, db, dir, snapshot, backupIfDue } from './store.js'
 
 const token = () => randomBytes(32).toString('hex')
 const passwordFile = dir + '/admin.txt'
@@ -132,7 +132,16 @@ function order(input) {
     address = delivery ? str(input.address, 250, 5) : ''
   const note = str(input.note, 800)
   const custom = input.custom === true
-  if (custom) check(note.length >= 5, 'Опишите ваш заказ')
+  let example
+  if (custom && input.exampleId != null) {
+    example = gallery().find((g) => g.id === input.exampleId)
+    check(
+      example && example.image === input.exampleImage,
+      'Этот пример изменился. Обновите страницу и выберите подходящий вариант.',
+      409,
+    )
+  }
+  if (custom && !example) check(note.length >= 5, 'Опишите ваш заказ')
   check(
     Array.isArray(input.items) &&
       (custom ? input.items.length === 0 : input.items.length > 0) &&
@@ -190,6 +199,7 @@ function order(input) {
     address,
     note,
     custom,
+    example,
     items,
     total,
     created: new Date().toISOString(),
@@ -212,7 +222,19 @@ function photo(path) {
   return path
 }
 function edit(url, b) {
-  if (url === '/api/product') {
+  if (url === '/api/example') {
+    const example = JSON.stringify({
+      occasion: str(b.occasion, 42, 1),
+      title: str(b.title, 60, 1),
+      description: str(b.description, 350, 1),
+      image: /^\/images\/event[0-3]\.webp$/.test(b.image) ? b.image : photo(b.image),
+      active: b.active === true,
+      position: num(b.position, 1, 999),
+    })
+    if (b.id)
+      check(db.prepare('UPDATE gallery SET json=? WHERE id=?').run(example, num(b.id, 1, 1e8)).changes)
+    else db.prepare('INSERT INTO gallery(json) VALUES(?)').run(example)
+  } else if (url === '/api/product') {
     const options = str(b.options, 300)
       .split('|')
       .map((v) => v.trim())
@@ -416,6 +438,7 @@ async function handle(req, res) {
   if (get && url === '/api/shop')
     return send(res, {
       settings: config(),
+      examples: gallery(),
       products: catalog().filter((p) => p.active),
       days: calendar().map(({ day, free }) => ({ day, free })),
     })
@@ -457,7 +480,13 @@ async function handle(req, res) {
       .prepare('SELECT * FROM orders ORDER BY id DESC')
       .all()
       .map(({ id, day, status, load, paid, json }) => ({ id, day, status, load, paid, ...JSON.parse(json) }))
-    return send(res, { settings: config(), days: calendar(), orders, products: catalog() })
+    return send(res, {
+      settings: config(),
+      days: calendar(),
+      orders,
+      examples: gallery(true),
+      products: catalog(),
+    })
   }
   check(!get)
   if (url === '/api/manual')
