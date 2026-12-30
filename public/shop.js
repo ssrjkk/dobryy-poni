@@ -1,3 +1,4 @@
+import { packSize, partyMenu } from './party.js'
 import { inks, portions, suggestedWeight, guestLine, messageLine } from './cake.js'
 import { $, all, h, api, money, dateText, icon, show, toast, monthGrid } from './ui.js'
 
@@ -20,7 +21,8 @@ let products = [],
   slide = 0,
   draft = {}
 const product = (id) => products.find((p) => p.id === id)
-const load = () => cart.reduce((n, i) => n + (product(i.id)?.load || 0) * i.qty, 0) || 1
+const loadFor = (list) => list.reduce((n, i) => n + (product(i.id)?.load || 0) * i.qty, 0) || 1
+const load = () => loadFor(cart)
 const cost = (i) => Math.round(i.price * i.weight) * i.qty
 const total = () => cart.reduce((n, i) => n + cost(i), 0)
 const available = () => days.find((d) => d.day === day)?.free >= load()
@@ -34,26 +36,63 @@ function save() {
       localStorage.setItem('pony-' + k, JSON.stringify(v))
   } catch {}
   $('#bag b').textContent = cart.reduce((n, i) => n + i.qty, 0)
+  $('#quick-total').textContent = 'Корзина · ' + money(total())
+  $('#quick-bag').hidden = !cart.length
   $('#saved b').hidden = !saved.length
   $('#saved b').textContent = saved.length
   $('#date-label').textContent = day ? dateText(day) : 'Свободные даты'
 }
 function selectSlide(n) {
   slide = (n + 3) % 3
+  const p = product(settings.featured[slide])
+  const title = p?.name || ['Торт на заказ', 'Свадебный каравай', 'Фуршет'][slide]
+  const image = settings.hero[slide]
+  const custom = !image.startsWith('/images/stage')
+  document.body.dataset.scene = custom ? 'custom' : slide
   all('.scene img').forEach((img, i) => img.classList.toggle('on', i === slide))
-  $('.track i').style.transform = 'translateX(' + slide * 100 + '%)'
   $('#current').textContent = '0' + (slide + 1)
+  $('#featured-title').textContent = title
+  $('#featured-title').classList.toggle('long', title.length > 20)
+  $('#featured-price').textContent = p ? money(p.price) + ' / ' + p.unit : 'Обсудить заказ'
+  $('#showpiece').setAttribute('aria-label', 'Выбрать · ' + title)
+  $('#showpiece').onclick = $('#pick-label').onclick = () => (p ? detail(p) : checkout(true))
+  if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    $('#featured-title').animate(
+      [
+        { opacity: 0, transform: 'translateY(8px)' },
+        { opacity: 1, transform: 'none' },
+      ],
+      { duration: 420 },
+    )
+    $('.curl path').animate([{ strokeDashoffset: 1 }, { strokeDashoffset: 0 }], {
+      duration: 680,
+      easing: 'ease-in-out',
+    })
+  }
 }
 function render() {
   const categories = ['', ...new Set(products.map((p) => p.category))]
   $('.filters').innerHTML = categories
-    .map((c) => `<button data-filter="${h(c)}" aria-pressed="${filter === c}">${h(c || 'Все')}</button>`)
+    .map((c) => `<button data-filter="${h(c)}" aria-pressed="${filter === c}">${h(c || 'Всё меню')}</button>`)
     .join('')
+  displayItems()
+}
+function displayItems() {
+  const picks = settings.featured.map(product).filter(Boolean)
+  const visible = filter
+    ? products.filter((p) => p.category === filter)
+    : [...new Set([...picks, ...products])]
+  const remaining = filter ? [] : visible.slice(6)
   $('#items').innerHTML =
-    products
-      .filter((p) => !filter || p.category === filter)
-      .map(card)
-      .join('') || '<p>Каталог обновляется.</p>'
+    (filter ? visible : visible.slice(0, 6)).map(card).join('') || '<p>Каталог обновляется.</p>'
+  const more = $('#more')
+  more.hidden = !remaining.length
+  more.innerHTML = 'Показать ещё · ' + remaining.length + icon('down', 18)
+  more.onclick = () => {
+    $('#items').insertAdjacentHTML('beforeend', remaining.map(card).join(''))
+    more.hidden = true
+    all('#items .card-main')[6]?.focus({ preventScroll: true })
+  }
 }
 function card(p, i) {
   return `<article class="card" style="--n:${i}"><button class="card-main" data-item="${p.id}"><span class="pic"><img src="${p.image}" alt="" loading="${i > 3 ? 'lazy' : 'eager'}"></span>
@@ -149,8 +188,8 @@ function shareProduct(p) {
     }
   }
 }
-function detail(p, index = -1) {
-  const current = cart[index] || {},
+function detail(p, index = -1, filling = '') {
+  const current = cart[index] || { filling },
     weight = p.unit === 'кг'
   let qty = current.qty || 1
   show(
@@ -204,6 +243,8 @@ function detail(p, index = -1) {
   refresh()
   form.onsubmit = (e) => {
     e.preventDefault()
+    if (index < 0 && cart.length >= 40)
+      return basket('В корзине уже 40 позиций. Измените количество в нужной строке.')
     if (index >= 0) cart[index] = value()
     else cart.push(value())
     const was = day
@@ -211,6 +252,186 @@ function detail(p, index = -1) {
     basket(was && !day ? 'Выбранная дата уже не подходит для такого объёма. Выберите другую.' : '')
   }
 }
+function tasting() {
+  const slices = settings.slices
+  if (!slices.length) return
+  $('#inside').hidden = $('nav a[href="#inside"]').hidden = false
+  const holder = $('#slice')
+  let selected = 0
+  holder.innerHTML = slices
+    .map(
+      (s) =>
+        `<img loading="lazy" src="${s.image}" alt="${h(s.filling)}" class="${s.image.startsWith('/photo/') ? 'real-slice' : ''}">`,
+    )
+    .join('')
+  holder.disabled = slices.length === 1
+  $('#tastes').innerHTML = slices
+    .map(
+      (s, i) => `<button type="button" data-taste="${i}"><span class="hand">0${i + 1}</span>
+    <span>${h(s.filling)}</span><i aria-hidden="true">${icon('right', 18)}</i>
+    <small>${h(s.note)}</small></button>`,
+    )
+    .join('')
+  const options = all('[data-taste]')
+  function choose(index) {
+    selected = index
+    const s = slices[selected]
+    const cake = product(s.id)
+    $('#taste-name').textContent = 'Торт «' + cake.name + '»'
+    options.forEach((b, i) => b.setAttribute('aria-pressed', String(i === index)))
+    all('#slice img').forEach((img, i) => {
+      img.classList.toggle('chosen', index === i)
+      img.setAttribute('aria-hidden', String(index !== i))
+    })
+    $('#taste-order').onclick = () => detail(cake, -1, s.filling)
+  }
+  options.forEach((button, index) => (button.onclick = () => choose(index)))
+  holder.onclick = () => choose((selected + 1) % slices.length)
+  choose(0)
+}
+function entrance() {
+  if (!('IntersectionObserver' in window) || matchMedia('(prefers-reduced-motion: reduce)').matches) return
+  const observer = new IntersectionObserver(
+    (entries) => {
+      for (const entry of entries) {
+        if (!entry.isIntersecting) continue
+        const el = entry.target
+        observer.unobserve(el)
+        el.animate(
+          [
+            { opacity: 0.55, translate: '0 26px' },
+            { opacity: 1, translate: '0 0' },
+          ],
+          { duration: 725, easing: 'cubic-bezier(.15,.55,.18,1)' },
+        )
+      }
+    },
+    { rootMargin: '0px 0px -3% 0px' },
+  )
+  all(
+    '.cat-head,.table-prompt,.taste-display,.album-panel,.story-pic,.story .hand,.steps article,.footer-runner',
+  ).forEach((el) => observer.observe(el))
+}
+
+function planner() {
+  const cakes = products.filter((p) => p.unit === 'кг')
+  const snacks = products.filter((p) => packSize(p) > 0 && /фуршет|закуск/i.test(p.category))
+  const options = (list, id) =>
+    list.map((p) => `<option value="${p.id}" ${p.id === id ? 'selected' : ''}>${h(p.name)}</option>`).join('')
+  if (!cakes.length && !snacks.length) return checkout(true)
+  show(
+    `<div class="party-form">
+  <form class="stack" id="plan"><h2>Собрать меню</h2>
+  <div class="people-line"><label for="people">Сколько гостей?</label>
+   <div class="stepper"><button class="round" type="button" aria-label="На одного меньше" id="fewer">${icon('minus')}</button>
+   <input id="people" type="number" min="1" max="100" step="1" name="people" value="12" inputmode="numeric" required>
+   <button class="round" type="button" aria-label="Ещё один гость" id="extra">${icon('plus')}</button></div>
+  </div>
+  <label ${cakes.length ? '' : 'hidden'}>Торт<select name="cake"><option value="">Без торта</option>${options(cakes, cakes.find((c) => c.id === settings.featured[0])?.id || cakes[0]?.id)}</select></label>
+  <label id="flavour">Начинка<select name="filling"></select></label>
+  <label ${snacks.length ? '' : 'hidden'}>Закуски<select name="snack"><option value="">Без закусок</option>${options(snacks, snacks[0]?.id)}</select></label>
+  <label id="pieces">Закусок на гостя<select name="count"><option value="1">По одной</option><option value="2" selected>По две</option><option value="3">По три</option><option value="4">По четыре</option></select></label>
+  <small>Для торта считаем по порции на человека. Закуски округляем до целых наборов.</small>
+  </form>
+  <button class="mobile-estimate" type="button" id="see-estimate"></button><div class="bill"><img src="/images/runner.webp" width="100" alt="">
+  <div class="hand">К вашему столу</div>
+  <div id="estimate" aria-live="polite"></div>
+  <button type="submit" form="plan" id="plan-add" class="btn full">Добавить в корзину ${icon('right', 18)}</button>
+  <button id="enquire" type="button" class="link">Обсудить с Анной</button></div></div>`,
+    'meal',
+  )
+  const form = $('#plan'),
+    f = form.elements
+  $('#see-estimate').onclick = () => $('.bill').scrollIntoView({ block: 'end' })
+  let items = []
+  function update() {
+    const cake = product(Number(f.cake.value)),
+      snack = product(Number(f.snack.value))
+    $('#fewer').disabled = f.people.valueAsNumber <= 1
+    $('#extra').disabled = f.people.valueAsNumber >= 100
+    $('#pieces').hidden = !snack
+    $('#flavour').hidden = !cake?.options
+    if (f.filling.dataset.cake !== f.cake.value) {
+      f.filling.dataset.cake = f.cake.value
+      f.filling.innerHTML = (cake?.options || '')
+        .split('|')
+        .map((v) => '<option>' + h(v) + '</option>')
+        .join('')
+    }
+    try {
+      items = partyMenu(f.people.valueAsNumber, cake, snack, +f.count.value, f.filling.value)
+      const sum = items.reduce((n, i) => n + cost(i), 0)
+      $('#see-estimate').innerHTML = 'К расчёту · ' + money(sum) + icon('down', 17)
+      if (cart.length + items.length > 40) throw Error('В корзине может быть до 40 разных позиций.')
+      const need = loadFor([...cart, ...items])
+      const earliest = days.find((d) => d.free >= need)
+      const message = earliest
+        ? day && days.find((d) => d.day === day)?.free >= need
+          ? 'На ' + dateText(day) + ' хватает мест.'
+          : 'Ближайшая дата с учётом корзины — ' + dateText(earliest.day) + '.'
+        : 'В календаре нет места для всего меню. Уменьшите заказ или обсудите его с Анной.'
+      $('#estimate').innerHTML =
+        items
+          .map(
+            (i) => `<div class="menu-line"><img src="${product(i.id).image}" alt="">
+      <div><b>${h(i.name)}</b><small>${i.unit === 'кг' ? (i.qty > 1 ? i.qty + ' × ' : '') + String(i.weight).replace('.', ',') + ' кг' : i.qty + ' × ' + h(i.unit) + ' · всего ' + i.qty * packSize(i) + ' шт.'}</small></div>
+      <b>${money(cost(i))}</b></div>`,
+          )
+          .join('') +
+        `<div class="spread total"><b>Меню</b><strong>${money(sum)}</strong></div><small>Без доставки и доплат за декор</small><p class="capacity">${message}</p>`
+      $('#plan-add').disabled = !earliest
+    } catch (error) {
+      items = []
+      $('#see-estimate').textContent = error.message
+      $('#plan-add').disabled = true
+      $('#estimate').innerHTML = '<p class="error">' + h(error.message) + '</p>'
+    }
+  }
+  form.oninput = update
+  $('#fewer').onclick = () => {
+    f.people.stepDown()
+    update()
+  }
+  $('#extra').onclick = () => {
+    f.people.stepUp()
+    update()
+  }
+  form.onsubmit = (e) => {
+    e.preventDefault()
+    update()
+    if (!items.length || $('#plan-add').disabled) return
+    const was = day
+    cart.push(...items)
+    save()
+    basket(
+      was && !day
+        ? 'Выберите новую дату для этого меню.'
+        : 'Меню добавлено. Нажмите на название, чтобы уточнить оформление.',
+    )
+  }
+  $('#enquire').onclick = () => {
+    if (!f.people.reportValidity()) return
+    draft.note =
+      'На ' +
+      f.people.value +
+      ' гостей. ' +
+      items
+        .map(
+          (i) =>
+            i.name +
+            (i.filling ? ' (' + i.filling + ')' : '') +
+            ' — ' +
+            i.qty +
+            ' × ' +
+            (i.unit === 'кг' ? i.weight + ' кг' : i.unit),
+        )
+        .join(', ')
+    draft.note = draft.note.slice(0, 800)
+    checkout(true)
+  }
+  update()
+}
+
 function basket(msg = '') {
   show(
     `<h2>Корзина</h2>${
@@ -227,7 +448,7 @@ function basket(msg = '') {
       .join('')}</div>
     <div class="spread"><b>Предварительно</b><b>${money(total())}</b></div>
     <small>Доставка и дополнительный декор рассчитываются отдельно. Окончательную сумму Анна подтвердит по телефону.</small>
-    <p class="error">${h(msg)}</p><button class="btn full" id="checkout">Оформить заказ ${icon('right')}</button>
+    <p class="muted">${h(msg)}</p><button class="btn full" id="checkout">Оформить заказ ${icon('right')}</button>
     <a class="link" data-go href="#catalog">Продолжить выбор</a></div>`
         : empty('bag', 'Корзина пока пустая')
     }`,
@@ -416,10 +637,7 @@ document.addEventListener('click', (e) => {
   if ('filter' in d) {
     filter = d.filter
     all('[data-filter]').forEach((el) => el.setAttribute('aria-pressed', el === b))
-    $('#items').innerHTML = products
-      .filter((p) => !filter || p.category === filter)
-      .map(card)
-      .join('')
+    displayItems()
   }
   if (d.item) detail(product(+d.item))
   if (d.fav) {
@@ -440,7 +658,14 @@ document.addEventListener('click', (e) => {
     save()
     basket()
   }
-  if (b.id !== 'menu') $('nav').classList.remove('open')
+  if (b.id !== 'menu') closeNav()
+})
+function closeNav() {
+  $('nav').classList.remove('open')
+  $('#menu').setAttribute('aria-expanded', 'false')
+}
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape') closeNav()
 })
 async function init() {
   const data = await api('shop')
@@ -471,7 +696,18 @@ async function init() {
   $('#intro').textContent = settings.intro
   $('#bio').textContent = settings.about
   $('#delivery').textContent = settings.delivery
-  $('#bread').src = settings.hero[1]
+  $('#bread').src = settings.portrait || (settings.demo ? '/images/event3.webp' : settings.hero[1])
+  if (settings.portrait) {
+    $('#bread').classList.add('portrait')
+    $('#bread').alt = 'Анна'
+  }
+  tasting()
+  if (settings.brand !== 'Добрый пони') {
+    $('.sign').hidden = true
+    $('.text-sign').hidden = false
+    const scale = Math.min(1, 13 / settings.brand.length)
+    $('.text-sign').style.setProperty('--brand-fit', scale)
+  }
   const quotes = settings.reviews.filter((r) => r.text)
   $('#reviews').hidden = $('nav a[href="#reviews"]').hidden = !quotes.length
   $('.source').textContent = settings.rating
@@ -486,37 +722,28 @@ async function init() {
   $('.scene').innerHTML = settings.hero
     .map(
       (url, i) =>
-        `<img src="${url}" alt="${['Медовик с ягодами', 'Свадебный каравай', 'Закуски для фуршета'][i]}" fetchpriority="${i ? 'low' : 'high'}">`,
+        `<img class="${url.startsWith('/images/stage') ? 'studio' : 'framed'}" src="${url}" alt="" fetchpriority="${i ? 'low' : 'high'}">`,
     )
     .join('')
-  const titles = [
-    ['Торты и выпечка', 'на заказ'],
-    ['Караваи', 'на свадьбу'],
-    ['Угощения', 'для фуршета'],
-  ]
-  function change(n) {
-    selectSlide(n)
-    $('h1 span').textContent = titles[slide][0]
-    $('h1 em').textContent = titles[slide][1]
-    $('.headline').animate(
-      [
-        { opacity: 0.4, transform: 'translateX(-6px)' },
-        { opacity: 1, transform: 'none' },
-      ],
-      { duration: matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 450 },
-    )
-  }
   selectSlide(0)
-  $('#prev').onclick = () => change(slide - 1)
-  $('#next').onclick = () => change(slide + 1)
+  $('#prev').onclick = () => selectSlide(slide - 1)
+  $('#next').onclick = () => selectSlide(slide + 1)
   let touch
   $('#hero').ontouchstart = (e) => (touch = e.touches[0])
   $('#hero').ontouchend = (e) => {
+    if (!touch) return
     const dx = e.changedTouches[0].clientX - touch.clientX
     if (Math.abs(dx) > 60 && Math.abs(e.changedTouches[0].clientY - touch.clientY) < 40)
-      change(slide - Math.sign(dx))
+      selectSlide(slide - Math.sign(dx))
+    touch = null
   }
-  $('#menu').onclick = () => $('nav').classList.toggle('open')
+  $('#menu').onclick = () =>
+    $('#menu').setAttribute('aria-expanded', String($('nav').classList.toggle('open')))
+  $('#planner').onclick = planner
+  $('nav a[href="#party"]').onclick = (e) => {
+    e.preventDefault()
+    planner()
+  }
   $('#dates').onclick = async () => {
     try {
       days = (await api('shop')).days
@@ -527,13 +754,23 @@ async function init() {
     calendar()
   }
   $('#saved').onclick = favorites
-  $('#bag').onclick = () => basket()
+  $('#quick-bag').onclick = $('#bag').onclick = () => basket()
+  if ('IntersectionObserver' in window) {
+    new IntersectionObserver(([entry]) =>
+      $('#quick-bag').classList.toggle('away', !entry.isIntersecting),
+    ).observe($('header'))
+  }
   $('#privacy').onclick = () => show('<h2>Обработка данных</h2><p>' + privacy + '</p>')
   $('#callback').onclick = () => checkout(true)
   render()
-  if (location.hash === '#ideas' && !$('#ideas').hidden) {
+  entrance()
+  if (
+    ['#ideas', '#inside', '#party', '#catalog', '#reviews', '#about', '#how', '#contacts'].includes(
+      location.hash,
+    )
+  ) {
     await document.fonts.ready
-    $('#ideas').scrollIntoView({ behavior: 'instant' })
+    $(location.hash).scrollIntoView({ behavior: 'instant' })
   }
   const requested = new URL(location.href).searchParams.get('item')
   if (requested) {

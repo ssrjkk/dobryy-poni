@@ -22,15 +22,21 @@
   src: url(/fonts/Caveat.ttf);
   font-display: swap;
 }
+@font-face {
+  font-family: Yeseva;
+  src: url(/fonts/Yeseva.ttf);
+  font-weight: 400 700;
+  font-display: swap;
+}
 :root {
-  --ink: #39241e;
-  --wine: #95394a;
-  --deep: #792b3c;
-  --paper: #fffbf6;
-  --tint: #f6ece3;
-  --line: #e4d7cb;
+  --ink: #481c23;
+  --wine: #a50c22;
+  --deep: #77152a;
+  --paper: #fff9ec;
+  --tint: #fae6de;
+  --line: #eacec2;
   --dim: #74645c;
-  --display: Cormorant, Georgia, serif;
+  --display: Yeseva, Georgia, serif;
 }
 * {
   box-sizing: border-box;
@@ -64,11 +70,11 @@ h3 {
   letter-spacing: -0.04em;
 }
 h3 {
-  font-size: clamp(25px, 2.1vw, 36px);
+  font-size: clamp(22px, 1.8vw, 30px);
   letter-spacing: -0.026em;
 }
 p {
-  color: #5d4b42;
+  color: #573539;
 }
 small,
 .muted {
@@ -270,7 +276,7 @@ dialog::backdrop {
   height: 38px;
 }
 dialog h2 {
-  font-size: 40px;
+  font-size: 34px;
   padding-right: 25px;
   margin-bottom: 12px;
 }
@@ -402,6 +408,8 @@ dialog p {
   *::before,
   *::after {
     animation-duration: 0.01ms !important;
+    animation-delay: 0s !important;
+    animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
   }

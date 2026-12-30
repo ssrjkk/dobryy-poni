@@ -39,6 +39,9 @@ transaction(() => {
 })
 export const config = () => ({
   ...reviewDefaults,
+  slices: [],
+  portrait: '',
+  featured: [0, 0, 0],
   ...JSON.parse(db.prepare('SELECT json FROM config').get().json),
 })
 export function gallery(admin = false) {

@@ -1,5 +1,5 @@
 body {
-  background: #f9f4ed;
+  background: #ffede7;
 }
 .wrap {
   max-width: 1160px;
@@ -213,4 +213,172 @@ h3 {
   max-height: 270px;
   object-fit: contain;
   background: var(--tint);
+}
+
+.brand img,
+.login img {
+  mix-blend-mode: multiply;
+}
+.login {
+  box-shadow:
+    0 12px 0 -6px #f6cac6,
+    0 22px 50px #96332712;
+}
+.login h2 {
+  color: var(--wine);
+}
+.slice-setting {
+  padding: 15px 0;
+  border-bottom: 1px dashed var(--line);
+}
+nav button {
+  white-space: nowrap;
+}
+.week {
+  margin: 18px 0;
+  padding: 16px 21px;
+}
+.week > .spread {
+  margin-bottom: 10px;
+  font-size: 14px;
+  color: var(--wine);
+}
+.dates {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 4px;
+}
+.dates button {
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  border-radius: 12px;
+  padding: 8px;
+  font-size: 13px;
+  font-weight: 600;
+  transition: background 0.3s;
+}
+.dates button:first-child,
+.dates button:hover {
+  color: var(--wine);
+  background: #ffdfd9;
+}
+.dates b {
+  font: 400 27px var(--display);
+}
+.dates small {
+  white-space: nowrap;
+  color: inherit;
+}
+.meter {
+  height: 5px;
+  border-radius: 5px;
+  width: 78%;
+  margin: 4px 0;
+  background: linear-gradient(to right, var(--wine) var(--level), #eed7ca var(--level));
+}
+.ticket p,
+.output .line {
+  white-space: pre-line;
+}
+.ticket h3,
+.output h3 {
+  font-size: 23px;
+}
+.ticket .line,
+.output .line {
+  margin: 10px 0;
+}
+.ticket .spread,
+.plan-tools {
+  flex-wrap: wrap;
+}
+.print-date {
+  display: none;
+}
+.output {
+  background: #ffdad5;
+}
+.output span {
+  white-space: nowrap;
+}
+.plan-tools {
+  margin: 16px 0 30px;
+}
+.plan-tools button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+@media (max-width: 760px) {
+  nav {
+    flex-wrap: wrap;
+    gap: 3px;
+  }
+  nav button {
+    padding: 9px 10px;
+  }
+  .week {
+    padding: 13px 10px;
+  }
+  .week > .spread {
+    font-size: 12px;
+  }
+  .dates {
+    gap: 1px;
+  }
+  .dates button {
+    font-size: 11px;
+    padding: 8px 0;
+  }
+  .dates b {
+    font-size: 21px;
+  }
+  .dates small {
+    font-size: 10px;
+  }
+  .dates button:first-child span:first-child {
+    font-size: 0;
+  }
+  .dates button:first-child span:first-child:before {
+    content: 'Сег.';
+    font-size: 11px;
+  }
+}
+@media print {
+  .kitchen header,
+  .kitchen nav,
+  .kitchen button,
+  .kitchen .plan-tools,
+  .kitchen #toast {
+    display: none;
+  }
+  .kitchen,
+  .kitchen .box {
+    color: #000;
+    background: white;
+  }
+  .kitchen .wrap {
+    width: 100%;
+  }
+  .kitchen .two,
+  .kitchen .stack,
+  .kitchen .print-date {
+    display: block;
+  }
+  .kitchen .box {
+    break-inside: avoid;
+    padding: 12px;
+    margin: 12px 0;
+    border-radius: 6px;
+    border-color: #aaa;
+  }
+  .kitchen h2,
+  .kitchen h3 {
+    font-size: 19px;
+    break-after: avoid;
+  }
+  .kitchen .print-date {
+    margin-bottom: 14px;
+  }
 }

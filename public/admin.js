@@ -2,7 +2,7 @@ import { portions, guestLine, messageLine } from './cake.js'
 import { $, all, h, api, money, dateText, icon, show, toast, monthGrid } from './ui.js'
 const view = $('section'),
   modal = $('dialog')
-const tabs = ['Заказы', 'Календарь', 'Каталог', 'Клиенты', 'Настройки', 'Галерея']
+const tabs = ['Заказы', 'Календарь', 'Каталог', 'Клиенты', 'Настройки', 'Галерея', 'План на день']
 const statuses = ['Новый', 'Подтверждён', 'Готовится', 'Готов', 'Выдан', 'Отменён']
 const options = (list, v) => list.map((s) => `<option ${v === s ? 'selected' : ''}>${h(s)}</option>`).join('')
 let page = 0,
@@ -43,7 +43,7 @@ function login() {
   modal.close()
   $('#exit').hidden = true
   $('nav').innerHTML = ''
-  view.innerHTML = `<form id="login" class="box login stack"><h2>Панель пекарни</h2>${input('Пароль', 'password', '', 'password', 'required autocomplete="current-password"')}${submit('Войти')}</form>`
+  view.innerHTML = `<form id="login" class="box login stack"><img src="/images/baker.webp" width="95" alt=""><h2>Панель пекарни</h2>${input('Пароль', 'password', '', 'password', 'required autocomplete="current-password"')}${submit('Войти')}</form>`
   bind($('#login'), async (b) => {
     await api('login', b)
     await load()
@@ -80,7 +80,9 @@ async function save(route, b) {
 }
 function paint() {
   all('[data-tab]').forEach((el, i) => el.classList.toggle('selected', page === i))
-  ;[inbox, planner, items, customers, setup, album][page]()
+  document.body.classList.toggle('kitchen', page === 6)
+  $('nav button.selected')?.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'instant' })
+  ;[inbox, planner, items, customers, setup, album, dailySheet][page]()
 }
 const lines = (o) =>
   o.custom
@@ -100,8 +102,80 @@ function list(arr) {
     '</div>'
   )
 }
+const pending = (o) => !['Выдан', 'Отменён'].includes(o.status)
+const weekdays = ['вс', 'пн', 'вт', 'ср', 'чт', 'пт', 'сб']
+function schedule() {
+  return `<div class="week box">
+    <div class="spread"><b>Ближайшие 7 дней</b><span>Занято мест</span></div>
+    <div class="dates">${days
+      .slice(0, 7)
+      .map(
+        (
+          d,
+          i,
+        ) => `<button data-plan="${d.day}" aria-label="План на ${dateText(d.day)}. Занято ${d.taken} из ${d.limit}">
+      <span>${i === 0 ? 'Сегодня' : weekdays[new Date(d.day + 'T12:00:00').getDay()]}</span><b>${Number(d.day.slice(-2))}</b>
+      <span class="meter" style="--level:${Math.min(100, d.limit ? (100 * d.taken) / d.limit : 100)}%"></span><small>${d.limit || d.taken ? d.taken + ' / ' + d.limit : 'Закр.'}</small>
+    </button>`,
+      )
+      .join('')}</div>
+  </div>`
+}
+function dailySheet() {
+  const tasks = orders.filter((o) => o.day === selected && pending(o))
+  const unconfirmed = tasks.filter((o) => o.status === 'Новый')
+  const working = tasks.filter((o) => o.status !== 'Новый')
+  const totals = new Map()
+  for (const o of working)
+    for (const item of o.items) {
+      const key = [item.name, item.filling].filter(Boolean).join(' · ')
+      const weight = item.unit === 'кг'
+      const title = weight ? key : key + ' · ' + item.unit
+      const sum = totals.get(title) || { qty: 0, weight: 0 }
+      sum.qty += item.qty
+      if (weight) sum.weight += item.qty * item.weight
+      totals.set(title, sum)
+    }
+  function ticket(o) {
+    return `<article class="ticket box"><div class="spread"><h3>№${o.id} · ${o.delivery ? 'Доставка' : 'Самовывоз'}</h3>
+    <button class="link" data-order="${o.id}">Открыть заказ</button></div>
+    <small>${h(o.status)} ${o.demo ? ' · Тест' : ''}</small>
+    ${o.items
+      .map(
+        (
+          i,
+        ) => `<div class="line"><strong>${h(i.name)} · ${i.qty} × ${i.unit === 'кг' ? i.weight + ' кг' : h(i.unit)}</strong>
+      <p>${[i.filling, guestLine(i), messageLine(i), i.text].filter(Boolean).map(h).join('<br>')}</p></div>`,
+      )
+      .join('')}
+    ${o.example ? `<p>Пример из галереи «${h(o.example.title)}»</p>` : ''}
+    ${o.note ? `<p class="line">${h(o.note)}</p>` : ''}
+    ${o.memo ? `<p class="line"><b>Заметка</b> · ${h(o.memo)}</p>` : ''}</article>`
+  }
+  view.innerHTML = `<div class="heading"><h2>План на день</h2><button class="btn" id="print" ${tasks.length ? '' : 'disabled'}>Распечатать</button></div>
+  <div class="spread plan-tools"><label>Дата<input type="date" id="work-date" min="${days[0].day}" max="${days.at(-1).day}" value="${selected}"></label>
+  <button class="link" id="to-calendar">В календарь ${icon('right', 17)}</button></div>
+  <h3 class="print-date">${dateText(selected, true)}</h3>
+  <div class="two"><div class="stack">
+  ${totals.size ? `<div class="box output"><h3>Всего по изделиям</h3>${[...totals].map(([name, v]) => `<div class="spread line"><b>${h(name)}</b><span>${v.qty} шт.${v.weight ? ' · ' + v.weight + ' кг' : ''}</span></div>`).join('')}<small>По согласованным заказам из каталога. Индивидуальные заказы перечислены отдельно в карточках.</small></div>` : ''}
+  <h3>В работе · ${working.length}</h3>${working.map(ticket).join('') || '<p class="box">На этот день пока нет согласованных заказов.</p>'}
+  </div><div class="stack"><h3>Уточнить · ${unconfirmed.length}</h3>${unconfirmed.map(ticket).join('') || '<p class="box">Нет новых заявок на эту дату.</p>'}</div></div>`
+  $('#print').onclick = () => window.print()
+  $('#work-date').onchange = (e) => {
+    if (days.some((d) => d.day === e.target.value)) {
+      selected = e.target.value
+      dailySheet()
+    }
+  }
+  $('#to-calendar').onclick = () => {
+    month = [...new Set(days.map((d) => d.day.slice(0, 7)))].indexOf(selected.slice(0, 7))
+    page = 1
+    paint()
+  }
+}
+
 function inbox() {
-  const active = orders.filter((o) => !['Выдан', 'Отменён'].includes(o.status))
+  const active = orders.filter(pending)
   view.innerHTML = `<div class="heading"><h2>Заказы</h2><div class="row"><button class="link" id="refresh">Обновить</button><button class="btn" id="manual">${icon('plus', 18)} Добавить заказ</button></div></div>
   <div class="stats">${[
     ['Новые', orders.filter((o) => o.status === 'Новый').length],
@@ -110,7 +184,7 @@ function inbox() {
   ]
     .map(([k, n]) => `<div class="box">${k}<strong>${n}</strong></div>`)
     .join('')}</div>
-  <div class="filter"><input type="search" placeholder="Имя, номер заказа или телефон" id="find"><select id="state">${options(['Все статусы', ...statuses])}</select></div><div id="results"></div>`
+  ${schedule()}<div class="filter"><input type="search" placeholder="Имя, номер заказа или телефон" id="find"><select id="state">${options(['Все статусы', ...statuses])}</select></div><div id="results"></div>`
   $('#manual').onclick = () => addManual(days[0].day)
   $('#refresh').onclick = load
   function results() {
@@ -156,7 +230,7 @@ function order(id) {
     <div><b>${h(o.name)} · ${h(o.source || 'Сайт')}${o.phone ? ` · <a class="link" href="tel:${o.phone}">${o.phone}</a>` : ''}</b><p>${o.delivery ? 'Доставка · ' + h(o.address) : 'Самовывоз'}</p><small>Создан ${new Date(o.created).toLocaleString('ru-RU', { timeZone: 'Europe/Moscow' })} МСК ${o.demo ? '· Тест' : ''}</small></div>
     ${o.example ? `<div class="line"><strong>${h(o.example.occasion)} · ${h(o.example.title)}</strong><a href="${o.example.image}" target="_blank" rel="noopener"><img class="request-image" src="${o.example.image}" alt="Открыть выбранный пример"></a><small>${h(o.example.description)}</small></div>` : ''}
     ${o.items.map((i) => `<div class="line"><strong>${h(i.name)} × ${i.qty} · ${money(i.cost)}</strong><p>${i.unit === 'кг' ? i.weight + ' кг' : h(i.unit)} ${h(i.filling)}</p><p>${[guestLine(i), messageLine(i), i.text].filter(Boolean).map(h).join('<br>')}</p></div>`).join('')}
-    <div class="line">${o.custom ? [o.example?.title, o.note].filter(Boolean).join(' · ') : ''}<p>${h(o.note)}</p></div>
+    ${o.note ? `<div class="line"><p>${h(o.note)}</p></div>` : ''}
     <label>Статус<select name="status">${options(statuses, o.status)}</select></label>
     <div class="pair">${input('Дата получения', 'day', o.day, 'date', 'required')}${input('Нагрузка', 'load', o.load, 'number', 'min="1" max="100" required')}</div>
     <div class="pair">${input('Сумма, ₽', 'total', o.total, 'number', 'min="0" required')}${input('Оплачено, ₽', 'paid', o.paid, 'number', 'min="0" required')}</div>
@@ -165,11 +239,18 @@ function order(id) {
   bind($('form', modal), (b) => save('status', { ...b, id }))
 }
 document.addEventListener('click', (e) => {
+  const plan = e.target.closest('[data-plan]')
+  if (plan) {
+    selected = plan.dataset.plan
+    page = 6
+    paint()
+  }
   const button = e.target.closest('[data-order]')
   if (button) order(+button.dataset.order)
 })
 function planner() {
   const d = days.find((x) => x.day === selected)
+  month = [...new Set(days.map((d) => d.day.slice(0, 7)))].indexOf(selected.slice(0, 7))
   const dayOrders = orders.filter((o) => o.day === selected && o.status !== 'Отменён')
   const plan = new Map()
   for (const o of dayOrders)
@@ -179,7 +260,7 @@ function planner() {
         .join(' · ')
       plan.set(key, (plan.get(key) || 0) + i.qty)
     }
-  view.innerHTML = `<h2>Календарь</h2><div class="two"><div class="box">
+  view.innerHTML = `<div class="heading"><h2>Календарь</h2><button class="btn" data-plan="${selected}">План на ${dateText(selected)}</button></div><div class="two"><div class="box">
     <small>Занято / лимит. Обведены дни с особым расписанием.</small>
     ${monthGrid(days, month, true, 1, selected)}
     <small>Обычно ${settings.daily} мест в день. Заказы принимаются за ${settings.lead} дн. Эти параметры можно изменить в настройках.</small>
@@ -216,8 +297,8 @@ function items() {
   )
   $('#new').onclick = () => edit()
 }
-const file = (label, key, url) =>
-  `<label>${label}<span class="file"><img alt="" src="${url || '/pony.svg'}"><input type="file" accept="image/*" name="${key}" ${url ? '' : 'required'}></span></label>`
+const file = (label, key, url, optional = false) =>
+  `<label>${label}<span class="file"><img alt="" src="${url || '/pony.svg'}"><input type="file" accept="image/*" name="${key}" ${url || optional ? '' : 'required'}></span></label>`
 function previews() {
   all('input[type=file]').forEach(
     (i) =>
@@ -304,6 +385,29 @@ function customers() {
 }
 function setup() {
   const s = settings
+  const combinations = products
+    .filter((p) => p.unit === 'кг')
+    .flatMap((p) =>
+      p.options
+        .split('|')
+        .filter(Boolean)
+        .map((filling) => ({
+          id: p.id,
+          filling,
+          label: p.name + ' · ' + filling + (p.active ? '' : ' (скрыто)'),
+        })),
+    )
+  const sliceFields = [0, 1, 2]
+    .map((i) => {
+      const chosen = s.slices[i] || {}
+      return `<div class="stack slice-setting">
+      <label>Начинка ${i + 1}<select name="flavor${i}"><option value="">Не показывать</option>
+      ${combinations.map((opt, n) => `<option value="${n}" ${opt.id === chosen.id && opt.filling === chosen.filling ? 'selected' : ''}>${h(opt.label)}</option>`).join('')}</select></label>
+      ${file('Фото в разрезе', 'cut' + i, chosen.image, true)}
+      ${input('Описание вкуса', 'taste' + i, chosen.note, 'text', 'maxlength="160"')}
+    </div>`
+    })
+    .join('')
   view.innerHTML = `<h2>Настройки</h2><form class="stack box settings">
   ${input('Название', 'brand', s.brand, 'text', 'required maxlength="35"')}
   ${input('Телефон на сайте', 'phone', s.phone, 'tel')}
@@ -314,15 +418,36 @@ function setup() {
   <div class="stack"><small>Вставьте короткие цитаты из пятизвёздочных отзывов. Очистите текст цитаты, чтобы скрыть её.</small>
   ${input('Рейтинг и источник', 'rating', s.rating, 'text', 'maxlength="160"')}
   ${s.reviews.map((r, i) => `<label>Отзыв ${i + 1}<textarea name="quote${i}" maxlength="450">${h(r.text)}</textarea></label>${input('Подпись', 'author' + i, r.author, 'text', 'maxlength="80"')}`).join('')}</div></details>
-  <h3>Фотографии на главной</h3><small>Для широкого экрана подойдут фото 2,45 к 1 со светлым фоном слева и блюдом справа.</small>
-  ${s.hero.map((url, i) => file(['Выпечка', 'Каравай', 'Фуршет'][i], 'hero' + i, url)).join('')}
+  <details><summary>Начинки на главной</summary><div class="stack">
+  <small>Выберите до трёх начинок из каталога. Подойдут квадратные фотографии срезов. Для каждой позиции нужны фото и начинка. Встроенные иллюстрации видны только в деморежиме.</small>
+  ${sliceFields}</div></details>
+  ${file('Фото в разделе «Об Анне»', 'portrait', s.portrait, true)}
+  ${s.portrait ? check('Убрать это фото', 'noPortrait', false) : ''}
+  <h3>Фотографии на главной</h3><small>Снимок по центру. Выберите изделие, которое будет открываться при нажатии на фото. Загруженное фото появится в овальной рамке.</small>
+  ${s.hero.map((url, i) => file('Фото ' + (i + 1), 'hero' + i, url) + `<label>Изделие под фото ${i + 1}<select name="featured${i}"><option value="0">Обсудить с Анной</option>${products.map((p) => `<option value="${p.id}" ${p.id === s.featured[i] ? 'selected' : ''}>${h(p.name)}${p.active ? '' : ' (скрыто)'}</option>`).join('')}</select></label>`).join('')}
   ${check('Деморежим · помечать тестовые заявки и отключить уведомления', 'demo', s.demo)}
   ${submit()}<button type="button" class="btn outline" id="backup">Сделать копию базы на сервере</button><small id="result"></small></form>`
   previews()
   bind($('form'), async (b) => {
     const hero = await Promise.all(s.hero.map((url, i) => photo(b['hero' + i], url)))
     const reviews = s.reviews.map((r, i) => ({ text: b['quote' + i], author: b['author' + i] }))
-    await save('settings', { ...b, hero, reviews })
+    const portrait = b.noPortrait ? '' : await photo(b.portrait, s.portrait)
+    const slices = []
+    for (let i = 0; i < 3; i++) {
+      const opt = combinations[b['flavor' + i]]
+      if (!opt) continue
+      const image = await photo(b['cut' + i], s.slices[i]?.image)
+      if (!image) throw Error('Добавьте фото начинки «' + opt.filling + '»')
+      slices.push({ id: opt.id, filling: opt.filling, note: b['taste' + i], image })
+    }
+    await save('settings', {
+      ...b,
+      hero,
+      reviews,
+      slices,
+      portrait,
+      featured: hero.map((_, i) => Number(b['featured' + i])),
+    })
   })
   $('#backup').onclick = async () => {
     try {

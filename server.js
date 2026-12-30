@@ -214,7 +214,7 @@ function order(input) {
 function photo(path) {
   check(
     typeof path === 'string' &&
-      (/^\/images\/(hero|slide[01]|item[0-9])\.webp$/.test(path) ||
+      (/^\/images\/(hero|slide[01]|stage[012]|item(?:10|[0-9]))\.webp$/.test(path) ||
         (/^\/photo\/[a-f0-9]{64}$/.test(path) &&
           db.prepare('SELECT id FROM photo WHERE id=?').get(path.slice(7)))),
     'Добавьте фотографию',
@@ -265,7 +265,34 @@ function edit(url, b) {
     check(Array.isArray(b.hero) && b.hero.length === 3)
     check(Array.isArray(b.reviews) && b.reviews.length === 3)
     const reviews = b.reviews.map((r) => ({ text: str(r.text, 450), author: str(r.author, 80) }))
+    const current = config()
+    const slices = b.slices ?? current.slices
+    check(Array.isArray(slices) && slices.length <= 3, 'Можно выбрать до трёх начинок')
+    const featured = b.featured ?? current.featured
+    check(
+      Array.isArray(featured) &&
+        featured.length === 3 &&
+        featured.every((id) => id === 0 || catalog().some((p) => p.id === id)),
+      'Проверьте товары для обложки',
+    )
     const settings = {
+      featured,
+      portrait: b.portrait === undefined ? current.portrait : b.portrait ? photo(b.portrait) : '',
+      slices: slices.map((s) => {
+        check(s && typeof s.image === 'string', 'Добавьте фото начинки')
+        const id = num(s.id, 1, 1e8)
+        const filling = str(s.filling, 300, 1)
+        check(
+          catalog().some((p) => p.id === id && p.unit === 'кг' && p.options.split('|').includes(filling)),
+          'Проверьте выбранные начинки',
+        )
+        return {
+          id,
+          filling,
+          note: str(s.note, 160),
+          image: /^\/images\/slice[0-2]\.webp$/.test(s.image) ? s.image : photo(s.image),
+        }
+      }),
       rating: str(b.rating, 160),
       reviews,
       brand: str(b.brand, 35, 1),
@@ -300,6 +327,7 @@ function edit(url, b) {
     const data = JSON.parse(row.json)
     data.memo = str(b.memo, 800)
     data.total = num(b.total, 0, 1000000000)
+    check(b.paid <= data.total, 'Предоплата больше суммы заказа')
     db.prepare('UPDATE orders SET status=?,paid=?,load=?,day=?,json=? WHERE id=?').run(
       b.status,
       num(b.paid, 0, 1000000000),
@@ -384,6 +412,7 @@ function storefront(query) {
   )
   const tags = [
     `<title>${title}</title>`,
+    `<link rel="preload" as="image" href="${html(settings.hero[0])}" fetchpriority="high">`,
     `<meta name="description" content="${description}">`,
     `<meta property="og:title" content="${title}">`,
     `<meta property="og:description" content="${description}">`,
@@ -435,13 +464,21 @@ async function handle(req, res) {
     if (['webp', 'ttf'].includes(ext)) res.setHeader('Cache-Control', 'public, max-age=86400')
     return send(res, readFileSync('public' + file), types[ext])
   }
-  if (get && url === '/api/shop')
+  if (get && url === '/api/shop') {
+    const settings = config()
+    const products = catalog().filter((p) => p.active)
+    settings.slices = settings.slices.filter(
+      (s) =>
+        (settings.demo || s.image.startsWith('/photo/')) &&
+        products.some((p) => p.id === s.id && p.unit === 'кг' && p.options.split('|').includes(s.filling)),
+    )
     return send(res, {
-      settings: config(),
+      settings,
       examples: gallery(),
-      products: catalog().filter((p) => p.active),
+      products,
       days: calendar().map(({ day, free }) => ({ day, free })),
     })
+  }
   const sid = req.headers.cookie?.match(/(?:^|; *)session=([a-f0-9]+)/)?.[1]
   const ip = req.socket.remoteAddress
   const cookie =

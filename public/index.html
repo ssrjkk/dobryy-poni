@@ -4,78 +4,130 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <!-- store-meta -->
-    <link rel="icon" href="/pony.svg" />
+    <link rel="icon" href="/images/runner.webp" />
     <link rel="stylesheet" href="/base.css" />
     <link rel="stylesheet" href="/shop.css" />
-    <link rel="preload" href="/fonts/CormorantGaramond.ttf" as="font" type="font/ttf" crossorigin />
+    <link rel="preload" href="/fonts/Yeseva.ttf" as="font" type="font/ttf" crossorigin />
     <script type="module" src="/shop.js"></script>
   </head>
   <body>
+    <svg aria-hidden="true" width="0" height="0" style="position: absolute">
+      <filter x="0%" y="0%" width="100%" height="100%" id="cherry-ink" color-interpolation-filters="sRGB">
+        <feColorMatrix type="matrix" values="0 0 0 0 .63  0 0 0 0 .043  0 0 0 0 .115  0 -1.13 0 1.09 0" />
+      </filter>
+    </svg>
     <header>
-      <div class="wrap bar">
-        <a class="brand" href="/"
-          ><img src="/pony.svg" width="60" alt="" /><span data-brand>Добрый пони</span></a
+      <div class="bar">
+        <a class="home" href="/" aria-label="На главную"
+          ><img src="/images/runner.webp" alt="" /><span>Санкт-Петербург</span></a
         >
-        <nav>
-          <a href="#catalog">Каталог</a><a href="#ideas" hidden>Галерея</a><a href="#about">Обо мне</a
-          ><a href="#how">Как заказать</a><a href="#reviews">Отзывы</a><a href="#contacts">Контакты</a>
+        <nav id="links-bar">
+          <a href="#catalog">Витрина</a><a href="#inside" hidden>Начинки</a><a href="#ideas" hidden>Галерея</a
+          ><a href="#about">Об Анне</a><a href="#party">Собрать меню</a><a href="#reviews">Отзывы</a
+          ><a href="#contacts">Контакты</a>
         </nav>
         <div class="tools">
           <button id="saved" aria-label="Избранное">
             <span data-icon="heart" data-size="25"></span><b hidden></b>
           </button>
           <button id="bag" aria-label="Корзина">
-            <span data-icon="bag" data-size="24"></span><span class="bagname">Корзина</span><b>0</b>
+            <span data-icon="bag" data-size="21"></span><span class="bagname">Корзина</span><b>0</b>
           </button>
-          <button aria-label="Меню" id="menu" data-icon="menu" data-size="25"></button>
+          <button
+            aria-label="Меню"
+            aria-expanded="false"
+            aria-controls="links-bar"
+            id="menu"
+            data-icon="menu"
+            data-size="24"
+          ></button>
         </div>
       </div>
     </header>
     <main>
-      <section id="hero">
-        <div class="scene"></div>
-        <div class="wrap stage">
-          <div class="headline">
-            <div class="location"><span data-icon="pin" data-size="18"></span> Санкт-Петербург</div>
-            <h1>
-              <span>Торты и выпечка</span><br /><em>на заказ</em
-              ><svg
-                class="love"
-                viewBox="0 0 100 79"
-                fill="none"
-                stroke="currentColor"
-                stroke-width="3"
-                stroke-linecap="round"
-                aria-hidden="true"
-              >
-                <path pathLength="1" d="M5 64C27 61 74 65 88 30C101-3 59 17 45 39C51-4-7 5 51 70" />
-              </svg>
-            </h1>
-            <p id="intro">
-              Пеку торты, свадебные караваи и десерты. Готовлю закуски для фуршетов в Санкт-Петербурге.
-            </p>
-            <div class="actions">
-              <a href="#catalog" class="btn">Смотреть каталог <span data-icon="right"></span></a
-              ><button class="btn outline" id="dates">
-                <span data-icon="calendar"></span><span id="date-label">Свободные даты</span>
-              </button>
-            </div>
-          </div>
+      <section id="hero" aria-label="Угощения от Анны">
+        <div class="scene" aria-hidden="true"></div>
+        <h1>
+          <img class="sign" alt="Добрый пони" src="/images/sign.webp" fetchpriority="high" /><span
+            class="text-sign"
+            data-brand
+            hidden
+          ></span
+          ><span class="sr"> — торты, караваи и фуршеты на заказ в Петербурге</span>
+        </h1>
+        <div class="sparkles" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></div>
+        <div class="invitation">
+          <p>Торты, караваи <br />и фуршеты на заказ</p>
+          <a class="btn explore" href="#catalog">Выбрать угощение <span data-icon="right"></span></a>
+          <button id="dates">
+            <span data-icon="calendar" data-size="19"></span><span id="date-label">Свободные даты</span>
+          </button>
+        </div>
+        <button id="showpiece" aria-label="Выбрать торт"></button>
+        <div class="pick">
+          <button id="pick-label" aria-live="polite">
+            <span id="featured-title"></span>
+            <span id="featured-price"></span>
+            <svg
+              class="curl"
+              viewBox="0 0 124 70"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2.1"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <path
+                pathLength="1"
+                d="M118 5C109 31 70 53 60 39C51 26 74 19 75 29C78 51 35 65 6 54M18 45Q7 49 4 54L19 65"
+              />
+            </svg>
+          </button>
           <div class="carousel">
-            <button class="round" aria-label="Предыдущий слайд" id="prev" data-icon="left"></button
-            ><span id="current">01</span>
-            <div class="track"><i></i></div>
-            <span class="end">03</span
-            ><button class="round" id="next" aria-label="Следующий слайд" data-icon="right"></button>
+            <button aria-label="Предыдущий слайд" class="round" id="prev" data-icon="left"></button
+            ><span id="current">01</span><span class="slash">/</span><span>03</span
+            ><button aria-label="Следующий слайд" class="round" id="next" data-icon="right"></button>
           </div>
         </div>
       </section>
       <section class="wrap" id="catalog">
         <div class="cat-head">
-          <h2>Каталог</h2>
-          <div class="filters"></div>
+          <h2>Витрина</h2>
+          <img src="/images/cherries.webp" alt="" class="stamp" />
         </div>
+        <div class="filters"></div>
         <div id="items" class="grid"></div>
+        <div class="moreline"><button class="btn outline" id="more" hidden></button></div>
+        <aside class="table-prompt" id="party">
+          <div class="picnic">
+            <img class="party-pony" src="/images/baker.webp" loading="lazy" alt="" />
+            <div>
+              <h3>Сколько вас за столом?</h3>
+              <p>Подберём вес торта и количество закусок по числу гостей.</p>
+            </div>
+            <button type="button" class="btn" id="planner">
+              Собрать меню <span data-icon="right"></span>
+            </button>
+          </div>
+        </aside>
+      </section>
+      <section id="inside" aria-label="Начинки" hidden>
+        <div class="wrap tasting">
+          <div class="taste-heading">
+            <h2>А что <br />внутри?</h2>
+            <div class="hand" id="taste-name"></div>
+          </div>
+          <div class="taste-display">
+            <div class="saucer"></div>
+            <button type="button" id="slice" aria-label="Следующая начинка"></button>
+            <div class="sparkles" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+          </div>
+          <div id="tastes"></div>
+          <button type="button" class="btn" id="taste-order">
+            Выбрать этот вкус <span data-icon="right"></span>
+          </button>
+        </div>
       </section>
       <section id="ideas" aria-label="Галерея" hidden>
         <div class="wrap">
@@ -100,17 +152,28 @@
       </section>
       <section id="about">
         <div class="wrap story">
-          <div class="story-pic"><img id="bread" alt="Украшение свадебного каравая" loading="lazy" /></div>
+          <div class="story-pic">
+            <img id="bread" alt="Украшение свадебного каравая" loading="lazy" /><img
+              alt=""
+              class="baker"
+              src="/images/cherries.webp"
+              loading="lazy"
+            />
+          </div>
           <div>
             <div class="hand">Давайте знакомиться!</div>
             <h2>Я Анна</h2>
+            <p id="intro"></p>
             <p id="bio"></p>
             <a class="btn outline" href="#contacts">Связаться со мной <span data-icon="right"></span></a>
           </div>
         </div>
       </section>
       <section class="wrap bottom" id="how">
-        <h2>Как заказать</h2>
+        <div class="cat-head">
+          <img src="/images/torte.webp" alt="" class="stamp" />
+          <h2>Как заказать</h2>
+        </div>
         <div class="steps">
           <article>
             <span>01</span>
@@ -134,13 +197,14 @@
       </section>
       <section id="reviews">
         <div class="wrap bottom">
-          <h2>Отзывы</h2>
+          <h2>За вашим столом</h2>
           <p class="source"></p>
           <div class="steps quotes"></div>
         </div>
       </section>
     </main>
     <footer id="contacts">
+      <img src="/images/runner.webp" alt="" class="footer-runner" />
       <div class="wrap bottom">
         <div class="spread">
           <div>
@@ -156,6 +220,9 @@
         </div>
       </div>
     </footer>
+    <button class="btn" id="quick-bag" hidden aria-label="Вернуться в корзину">
+      <span data-icon="bag"></span><span id="quick-total"></span>
+    </button>
     <dialog aria-label="Окно заказа"></dialog>
     <div id="toast" role="status" hidden></div>
   </body>
