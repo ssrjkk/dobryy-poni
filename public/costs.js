@@ -25,11 +25,18 @@ export function orderParts(o, book) {
     }
   })
 }
+export function recipeCost(o, book) {
+ const parts=orderParts(o,book)
+ return parts.length && parts.every(p=>p.recipe)
+ ? round(parts.reduce((n,p)=>n+unitCost(p.recipe,book.ingredients)*p.amount,0))
+ : null
+}
+
 export function requirements(orders, book) {
   const totals = new Map(),
     missing = []
   for (const order of orders) {
-    if (!['Подтверждён', 'Готовится'].includes(order.status)) continue
+    if (order.consumption || !['Подтверждён', 'Готовится'].includes(order.status)) continue
     for (const part of orderParts(order, book)) {
       if (!part.recipe) {
         missing.push('№' + order.id + ' · ' + part.label)
@@ -53,11 +60,8 @@ export function accounts(orders, book) {
   const rows = orders
     .filter((o) => !['Новый', 'Отменён'].includes(o.status))
     .map((o) => {
-      const parts = orderParts(o, book)
-      const calculated = parts.every((p) => p.recipe)
-        ? round(parts.reduce((n, p) => n + unitCost(p.recipe, book.ingredients) * p.amount, 0))
-        : null
-      const cost = o.actualCost ?? calculated
+      const calculated = o.consumption?.cost ?? recipeCost(o, book)
+      const cost = o.actualCost ?? (calculated == null ? null : round(calculated+(o.carrierCost||0)))
       return {
         id: o.id,
         day: o.day,
@@ -67,6 +71,8 @@ export function accounts(orders, book) {
         owed: o.total - o.paid,
         cost,
         actual: o.actualCost != null,
+        frozen: !!o.consumption,
+        carrierCost:o.carrierCost,
         margin: cost == null ? null : round(o.total - cost),
       }
     })

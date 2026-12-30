@@ -1,7 +1,7 @@
 import { payInfo, payMode, charge, protectCharge, hook, refundOrder, verifyPending } from './payments.js'
 import { shipMode, shipInfo, courier, protectDelivery, trackLive } from './courier.js'
 import { deliver, getOrder, notify, on, outbox, retry } from './integrations.js'
-import { book, editKitchen, statusCosts } from './kitchen.js'
+import { book, editKitchen, statusCosts, movements } from './kitchen.js'
 import { createRoom, guestRoom, bakeRoom, validateUpdate } from './rooms.js'
 import { inks, suggestedWeight } from './public/cake.js'
 import { createServer } from 'node:http'
@@ -546,6 +546,7 @@ async function handle(req, res) {
   }
   check(sessions.get(sid) > Date.now(), 'Войдите в панель', 401)
   if (get && url === '/api/admin') {
+    const deliveries=new Map(db.prepare('SELECT orderId,json FROM dispatch').all().map(r=>[r.orderId,JSON.parse(r.json)]))
     const orders = db
       .prepare(
         'SELECT *,EXISTS (SELECT 1 FROM inspiration WHERE orderId=orders.id) hasReference FROM orders ORDER BY id DESC',
@@ -559,6 +560,8 @@ async function handle(req, res) {
         paid,
         hasReference,
         ...JSON.parse(json),
+        dispatchStatus:deliveries.get(id)?.status,
+        carrierCost:['delivered','delivered_finish'].includes(deliveries.get(id)?.status)?deliveries.get(id).price:undefined,
       }))
     return send(res, {
       settings: config(),
@@ -598,6 +601,7 @@ async function handle(req, res) {
       status: latest.status,
     })
   }
+  if (url === '/api/movements') return send(res,movements(b.before))
   if (url === '/api/kitchen')
     return send(
       res,

@@ -285,17 +285,33 @@ function order(id, openRoom = false) {
     )
     if (!changed || confirm('Продолжить без сохранения изменений?')) action(o, load, order)
   }
+  if($('#consume'))$('#consume').onclick=()=>navigate(async()=>{
+    const undo=!!o.consumption
+    if(!confirm(undo?'Вернуть на склад все списанные ингредиенты? Делайте это только при ошибочном списании.':'Списать ингредиенты со склада по заказу №'+id+' и зафиксировать себестоимость?'))return
+    const btn=$('#consume')
+    btn.disabled=true
+    try{
+     await api('kitchen',{action:undo?'undo':'consume',version:book.version,id,orderVersion:o.version||0})
+     await load()
+     if(modal.open && $('#consume')===btn){
+       order(id)
+       $('details',modal).open=true
+     }
+     toast(undo?'Ингредиенты возвращены':'Расход сохранён')
+    } catch(e){toast(e.message);btn.disabled=false}
+  })
   $('#open-room').onclick = () => navigate(manageRoom)
   $('#open-ops').onclick = () => navigate(operations)
-  bind($('form', modal), (b) =>
-    save('status', {
+  bind($('form', modal), (b) => {
+    if(b.status==='Отменён' && o.status!=='Отменён' && o.consumption && !confirm('Заказ отменится, списание продуктов сохранится. Если списали по ошибке, верните продукты отдельно. Продолжить?'))return
+    return save('status', {
       ...b,
       id,
       version: o.version || 0,
       actualCost: Number.isFinite(b.actualCost) ? b.actualCost : null,
       production: b.recipe ? { recipe: +b.recipe, amount: b.amount } : null,
-    }),
-  )
+    })
+  })
 }
 document.addEventListener('click', (e) => {
   const plan = e.target.closest('[data-plan]')

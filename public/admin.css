@@ -580,3 +580,8 @@ dialog details[open] summary {
     font-size: 14px;
   }
 }
+.receipt {background:#ffe6df;border-radius:18px; padding:16px; font-size:14px;overflow-wrap:anywhere}
+.receipt.stack {gap:8px}
+.journal-line{display:flex;gap:8px 24px;justify-content:space-between;align-items:center;flex-wrap:wrap;overflow-wrap:anywhere}
+.journal-line small,.journal-line .link {display:block}
+.journal-line:nth-child(2n){background:#fff4e9}

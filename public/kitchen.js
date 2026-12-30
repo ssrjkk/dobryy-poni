@@ -1,5 +1,5 @@
 import { $, all, h, api, toast, show, money, dateText, icon } from './ui.js'
-import { qty, requirements, unitCost, accounts } from './costs.js'
+import { qty, requirements, unitCost, accounts, recipeCost } from './costs.js'
 let tab = 'purchase',
   from = '',
   to = ''
@@ -12,8 +12,9 @@ const numberInput = (label, name, value = '', min = 0, extra = 'required') =>
   `<label>${label}<input name="${name}" type="number" min="${min}" step=".01" value="${h(value)}" ${extra}></label>`
 export function costFields(o, book, products) {
   return `<details><summary>Себестоимость и закупки</summary><div class="stack">
+ ${consumptionFields(o,book)}
  ${numberInput('Фактическая себестоимость всего заказа, ₽', 'actualCost', o.actualCost, 0, 'placeholder="Автоматически по рецептуре"')}
- <small>Заполните, чтобы зафиксировать сумму вместо расчёта по текущим ценам. Заказчик её не увидит.</small>
+ <small>Укажите все расходы, включая доставку. Эта сумма заменит расчёт по рецептуре и тариф перевозчика. Заказчик её не увидит.</small>
  ${
    o.custom
      ? `<label>Рецептура для закупки<select name="recipe"><option value="">Учитывать вручную</option>${book.recipes.map((r) => `<option value="${r.id}" ${o.production?.recipe === r.id ? 'selected' : ''}>${h(title(r, products))} / ${h(r.unit)}</option>`).join('')}</select></label>
@@ -21,6 +22,44 @@ export function costFields(o, book, products) {
      : ''
  }
  </div></details>`
+}
+function consumptionFields(o,book){
+ if(o.consumption){
+   const c=o.consumption
+   return `<div class="stack receipt"><b>Списано по заказу · ${money(c.cost)}</b>
+    <small>${stamp(c.at)} МСК · с учётом труда и упаковки</small>
+    ${c.lines.map(i=>`<div class="spread"><span>${h(i.name)}</span><b>${qty(i.need)} ${i.unit}</b></div>`).join('')}
+    <button type="button" class="link" id="consume">Отменить списание</button></div>`
+ }
+ if(['Новый','Отменён'].includes(o.status)||o.quote&&o.quote.state!=='accepted')return '<small>Списание доступно после согласования заказа.</small>'
+ const {list,missing}=requirements([{...o,status:'Готовится'}],book)
+ if(missing.length||!list.length)return '<small>Для списания укажите и сохраните рецептуры всех изделий.</small>'
+ const deficit=list.some(i=>i.deficit>0)
+ return `<div class="stack receipt"><b>По рецептуре · ${money(recipeCost(o,book))}</b>
+    ${list.map(i=>`<div class="spread"><span>${h(i.name)}</span><b>${qty(i.need)} ${i.unit}</b></div>
+    ${i.deficit?`<small>Не хватает ${qty(i.deficit)} ${i.unit}</small>`:''}`).join('')}
+    <small>${deficit?'Сначала внесите покупку в разделе «Учёт».':'Количество ингредиентов и стоимость на момент списания сохранятся в заказе.'}</small>
+    <button id="consume" type="button" class="btn outline" ${deficit?'disabled':''}>Списать по рецептуре</button></div>`
+}
+const stamp=(at)=>new Date(at).toLocaleString('ru-RU',{timeZone:'Europe/Moscow',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit',year:'numeric'})
+async function movementLog(body){
+ let rows=[]
+ body.innerHTML='<div class="spread"><h3>Движение продуктов</h3><button class="link" id="export-log" disabled>Скачать CSV</button></div><small>Закупки, списания по заказам и ручные изменения. Время московское. В CSV попадут открытые строки.</small><div class="list" id="journal"></div><button class="link" id="older">Показать ещё</button>'
+ const more=$('#older'),target=$('#journal'),download=$('#export-log')
+ download.onclick=()=>exportCsv([['Время МСК','Операция','Заказ','Продукт','Ед.','Изменение','Остаток'],...rows.map(i=>[stamp(i.at),i.reason,i.orderId,i.name,i.unit,i.delta,i.balance])],'Движение-продуктов')
+ more.onclick=async()=>{
+   more.disabled=true
+   try{
+     const next=await api('movements',{before:rows.at(-1)?.seq})
+     rows.push(...next)
+     more.hidden=next.length<80
+     download.disabled=!rows.length
+     target.insertAdjacentHTML('beforeend',next.map(i=>`<div class="box journal-line"><div><b>${h(i.name)} · ${i.delta>0?'+':''}${qty(i.delta)} ${i.unit}</b><small>${h(i.reason)} · ${stamp(i.at)}</small></div><div>Остаток · ${qty(i.balance)} ${i.unit}
+      ${i.orderId?`<button class="link" data-order="${i.orderId}">Заказ №${i.orderId} →</button>`:''}</div></div>`).join(''))
+     if(!rows.length)target.innerHTML=blank('Здесь появится история изменений остатков на кухне.')
+   }catch(e){toast(e.message)}finally{more.disabled=false}
+ }
+ await more.onclick()
 }
 const blank = (text) => `<div class="box blank"><img src="/images/baker.webp" alt=""><p>${text}</p></div>`
 const commit = (label) =>
@@ -53,7 +92,7 @@ export function kitchen(root, book, products, orders, days, refresh) {
     to = days[6].day
   }
   function draw() {
-    const names = { purchase: 'Закупки', pantry: 'Ингредиенты', recipe: 'Рецептуры', ledger: 'Финансы' }
+    const names = { purchase: 'Закупки', pantry: 'Ингредиенты', recipe: 'Рецептуры', ledger: 'Финансы', log:'Журнал' }
     root.innerHTML = `<div class="heading"><h2>Учёт</h2><button id="sync" class="link">Обновить</button></div>
   <div class="subtabs">${Object.entries(names)
     .map(([k, name]) => `<button data-account="${k}" aria-pressed="${k === tab}">${name}</button>`)
@@ -103,6 +142,7 @@ export function kitchen(root, book, products, orders, days, refresh) {
       }
       report()
     } else if (tab === 'pantry') pantry(body)
+    else if(tab==='log')movementLog(body)
     else recipes(body)
   }
   let saving = false
@@ -123,7 +163,7 @@ export function kitchen(root, book, products, orders, days, refresh) {
   }
   function pantry(body) {
     body.innerHTML = `<div class="spread"><h3>Что есть на кухне</h3><button class="btn" id="new-ingredient">+ Продукт</button></div>
-   <small>Укажите цену всей упаковки и её размер. После расхода скорректируйте остаток вручную.</small>
+   <small>Укажите цену всей упаковки и её размер. Списание по рецептуре доступно в карточке заказа. Корректировки фиксируются в журнале.</small>
    <div class="list">${book.ingredients.map((i) => `<button class="box" data-ing="${i.id}"><div class="info"><b>${h(i.name)}</b><small>${money(i.price)} за ${qty(i.pack)} ${i.unit}</small></div><strong>${qty(i.stock)} ${i.unit}</strong>${icon('right', 18)}</button>`).join('') || blank('Начните с одного ингредиента, например муки. После этого можно будет добавить рецептуру.')}</div>`
     $('#new-ingredient').onclick = () => ingredient()
     all('[data-ing]').forEach(
@@ -259,12 +299,13 @@ export function kitchen(root, book, products, orders, days, refresh) {
   }
   function purchase(result, selected) {
     const { list, sum, missing } = requirements(selected, book)
-    const active = selected.filter((o) => ['Готовится', 'Подтверждён'].includes(o.status))
+    const active = selected.filter((o) => !o.consumption && ['Готовится', 'Подтверждён'].includes(o.status))
+    const spent=selected.filter(o=>o.consumption).length
     result.innerHTML = `<div class="box summary-bar"><div><h3>Список закупок</h3>
     <small>${dateText(from)} — ${dateText(to)} · в работе ${active.length}</small></div>
     <div>К покупке <strong>${money(sum)}</strong></div></div>
     <div class="actions"><button class="link" id="print-list">Распечатать</button><button class="link" id="export-list" ${list.length ? '' : 'disabled'}>Скачать CSV</button></div>
-    <small>В расчёте заказы со статусами «Подтверждён» и «Готовится». Округляем до упаковок после вычета остатков. Приготовление не списывает запасы автоматически.</small>
+    <small>В расчёте заказы со статусами «Подтверждён» и «Готовится». Округляем до упаковок после вычета остатков. Списано по заказам · ${spent}. Списанное исключено из расчёта.</small>
     ${missing.length ? `<div class="box"><b>Нет рецептуры · ${missing.length}</b><p>${missing.map(h).join('<br>')}</p><button class="link" id="add-missing">Открыть рецептуры</button></div>` : ''}
     ${list
       .map(
@@ -274,7 +315,7 @@ export function kitchen(root, book, products, orders, days, refresh) {
     <div><strong>${money(i.cost)}</strong>${i.buy ? `<button data-buy="${i.id}" class="link">Куплено</button>` : ''}</div></div>`,
       )
       .join('')}
-    ${!active.length ? blank('В эти дни нет подтверждённых или готовящихся заказов. Выберите другой период.') : ''}`
+    ${!active.length ? blank('На эти дни закупки по подтверждённым заказам не требуются.') : ''}`
     $('#print-list').onclick = () => window.print()
     $('#export-list').onclick = () =>
       exportCsv(
@@ -329,7 +370,7 @@ export function kitchen(root, book, products, orders, days, refresh) {
       .map(([key, val]) => `<div class="box">${key}<strong>${money(val)}</strong></div>`)
       .join('')}</div>
    <div class="box summary-bar"><div><b>Расходы по ${rows.length - missing} из ${rows.length} заказов</b><strong>${money(t.cost)}</strong></div><div><b>Сумма за вычетом расходов</b><strong>${money(t.margin)}</strong></div></div>
-   <small>По дате выдачи, с момента подтверждения. Используем фактическую себестоимость или текущие цены рецептур. Заказы без данных о расходах исключены из расчёта разницы. Без учёта налогов и постоянных расходов.</small>
+   <small>По дате выдачи, с момента подтверждения. Берём фактические расходы, при их отсутствии — сумму списания или расчёт по карте плюс тариф выполненной доставки. Заказы без данных о расходах исключены из расчёта разницы. Без учёта налогов и постоянных расходов.</small>
    <div class="spread"><b>Заказы · ${rows.length}</b><button id="export-money" class="link" ${rows.length ? '' : 'disabled'}>Скачать CSV</button></div>
    ${
      rows
@@ -338,7 +379,7 @@ export function kitchen(root, book, products, orders, days, refresh) {
            r,
          ) => `<button class="box money-row" data-order="${r.id}"><div><b>№${r.id} · ${dateText(r.day)}</b><small>${r.status}</small></div>
     <div><b>${money(r.total)}</b><small>Остаток ${money(r.owed)}</small></div>
-    <div>${r.cost == null ? 'Указать расходы' : money(r.margin)}<small>${r.cost == null ? 'Нет расчёта' : (r.actual ? 'Факт ' : 'По карте ') + money(r.cost)}</small></div>${icon('right', 18)}</button>`,
+    <div>${r.cost == null ? 'Указать расходы' : money(r.margin)}<small>${r.cost == null ? 'Нет расчёта' : (r.actual ? 'Факт ' : r.frozen?'Списано и доставка ':'По карте и доставка ') + money(r.cost)}</small>${r.carrierCost!=null?`<small>Тариф · ${money(r.carrierCost)}</small>`:''}</div>${icon('right', 18)}</button>`,
        )
        .join('') || blank('Выберите период с подтверждёнными заказами.')
    }
@@ -356,7 +397,7 @@ export function kitchen(root, book, products, orders, days, refresh) {
             'Остаток',
             'Себестоимость',
             'Разница',
-            'Источник расходов',
+            'Источник расходов','Тариф перевозчика',
           ],
           ...rows.map((r) => [
             r.id,
@@ -367,7 +408,7 @@ export function kitchen(root, book, products, orders, days, refresh) {
             r.owed,
             r.cost,
             r.margin,
-            r.actual ? 'Факт' : r.cost == null ? '' : 'Рецептура',
+            r.actual ? 'Факт' : r.cost == null ? '' : r.frozen?'Списание':'Рецептура',r.carrierCost,
           ]),
         ],
         'Заказы-' + from,
