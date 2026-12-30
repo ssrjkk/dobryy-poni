@@ -2106,25 +2106,102 @@ body:has(#quick-bag.away:not([hidden])) #toast {
 body:has(dialog[open]) #quick-bag {
   display: none;
 }
-#picture-thumb{width:100%;height:190px;object-fit:contain;border-radius:16px;background:var(--tint)}
-#picture .stack {padding:15px 0;grid-template-columns:minmax(0,1fr)}
-#picture-file {font-size:14px}
-#my-orders{margin-top:22px;flex-wrap:wrap}
-#done {margin-top:15px}
-.occasions{display:flex;flex-wrap:wrap;gap:6px}
-.occasions button{padding:7px 10px;font-size:13px;font-weight:650;color:var(--wine);border:1px solid #d69c99;border-radius:22px}
-.occasions button[aria-pressed=true]{background:var(--wine);border-color:var(--wine);color:var(--paper)}
-.meal{width:min(1070px,94%)}
-#plan{min-width:0;grid-template-columns:minmax(0,1fr);gap:13px}
-#plan input,#plan select{max-width:100%}
-.suggest{background:#fff6e9;border-radius:14px;margin-top:14px;font-size:14px;padding:12px;line-height:1.4}
-.suggest .link{display:block;margin:8px auto 0}
-#menu-text{min-height:140px}
-.bill{grid-template-columns:minmax(0,1fr)}
-@media(max-width:540px){#plan .pair{grid-template-columns:100%}.occasions{display:grid;grid-template-columns:1fr 1fr}}
-.hero-links{display:flex;align-items:center;gap:18px}
-#plan-direct{font-weight:700;font-size:13px}
-@media(min-width:761px){#plan-direct{display:none}}
-@media(max-width:760px){
- #plan-direct{display:block;min-height:36px;border-bottom:1px dashed currentColor}
+#picture-thumb {
+  width: 100%;
+  height: 190px;
+  object-fit: contain;
+  border-radius: 16px;
+  background: var(--tint);
+}
+#picture .stack {
+  padding: 15px 0;
+  grid-template-columns: minmax(0, 1fr);
+}
+#picture-file {
+  font-size: 14px;
+}
+#my-orders {
+  margin-top: 22px;
+  flex-wrap: wrap;
+}
+#done {
+  margin-top: 15px;
+}
+.occasions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.occasions button {
+  padding: 7px 10px;
+  font-size: 13px;
+  font-weight: 650;
+  color: var(--wine);
+  border: 1px solid #d69c99;
+  border-radius: 22px;
+}
+.occasions button[aria-pressed='true'] {
+  background: var(--wine);
+  border-color: var(--wine);
+  color: var(--paper);
+}
+.meal {
+  width: min(1070px, 94%);
+}
+#plan {
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 13px;
+}
+#plan input,
+#plan select {
+  max-width: 100%;
+}
+.suggest {
+  background: #fff6e9;
+  border-radius: 14px;
+  margin-top: 14px;
+  font-size: 14px;
+  padding: 12px;
+  line-height: 1.4;
+}
+.suggest .link {
+  display: block;
+  margin: 8px auto 0;
+}
+#menu-text {
+  min-height: 140px;
+}
+.bill {
+  grid-template-columns: minmax(0, 1fr);
+}
+@media (max-width: 540px) {
+  #plan .pair {
+    grid-template-columns: 100%;
+  }
+  .occasions {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+}
+.hero-links {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+}
+#plan-direct {
+  font-weight: 700;
+  font-size: 13px;
+}
+@media (min-width: 761px) {
+  #plan-direct {
+    display: none;
+  }
+}
+@media (max-width: 760px) {
+  #plan-direct {
+    display: block;
+    min-height: 36px;
+    border-bottom: 1px dashed currentColor;
+  }
 }

@@ -2,11 +2,10 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { spawn } from 'node:child_process'
 import { mkdtempSync, rmSync, mkdirSync } from 'node:fs'
-import { DatabaseSync } from 'node:sqlite'
 import { once } from 'node:events'
 import { randomUUID } from 'node:crypto'
 
-test('Личные ссылки, смета и разграничение доступа',async t=>{
+test('Личные ссылки, смета и разграничение доступа', async (t) => {
   mkdirSync('data', { recursive: true })
   const dir = mkdtempSync('data/test-')
   const password = randomUUID()
@@ -47,41 +46,90 @@ test('Личные ссылки, смета и разграничение дос
     return result
   }
   await request('login', { password })
-  const { days, products, settings } = await request('shop')
+  const { days } = await request('shop')
 
-  const sample={name:'Марина',phone:'+70000000000',note:'Мой адрес',day:days[3].day,custom:true,items:[],consent:true,nonce:randomUUID()}
-  const {id,key}=await request('order',sample)
-  assert.equal((await request('order',sample)).key,undefined)
-  await request('order',{...sample,nonce:randomUUID(),reference:'abc'},400)
-  assert.equal((await request('admin')).orders.length,1)
-  const quote={id,action:'quote',version:0,base:5000,decor:800,delivery:0,deposit:2500,text:'Торт к 15 часам'}
-  await request('manage-room',{...quote,deposit:5900},400)
-  await request('manage-room',quote)
-  const guest=async (fields={},status=200)=>request('room',{action:'view',key,...fields},status)
-  const r=await guest()
-  for(const field of ['name','address','phone','memo','note','actualCost','production','nonce'])assert.equal(field in r,false)
-  await guest({key:'invalid'},404)
-  await guest({action:'revise',seq:r.quote.seq,text:'Изменить цвет'})
-  await guest({action:'accept',seq:r.quote.seq},409)
-  await request('manage-room',{...quote,version:2,decor:500})
-  const next=await guest()
-  await guest({action:'accept',seq:r.quote.seq},409)
-  const result=await guest({action:'accept',seq:next.quote.seq})
-  assert.equal(result.total,5500)
-  assert.equal(result.status,'Подтверждён')
-  await guest({action:'accept',seq:next.quote.seq},409)
-  const {key:replacement}=await request('manage-room',{id,action:'rotate'})
-  await guest({},404)
-  await guest({key:replacement})
-  await request('manage-room',{action:'revoke',id})
-  await guest({key:replacement},404)
-  await request('kitchen',{version:0,action:'ingredient',name:'Мука',unit:'г',stock:100,pack:500,price:100})
-  await request('kitchen',{version:1,action:'stock',id:1,count:2})
-  await request('kitchen',{version:1,action:'stock',id:1,count:2},409)
-  assert.equal((await request('admin')).book.ingredients[0].stock,1100)
-  await request('logout',{})
-  await request('manage-room',{id,action:'rotate'},401)
-  await request('kitchen',{version:2,action:'stock',id:1,count:1},401)
-  const shop=await request('shop')
-  assert.equal('book' in shop,false)
+  const sample = {
+    name: 'Марина',
+    phone: '+70000000000',
+    note: 'Мой адрес',
+    day: days[3].day,
+    custom: true,
+    items: [],
+    consent: true,
+    nonce: randomUUID(),
+  }
+  const { id, key } = await request('order', sample)
+  assert.equal((await request('order', sample)).key, undefined)
+  await request('order', { ...sample, nonce: randomUUID(), reference: 'abc' }, 400)
+  assert.equal((await request('admin')).orders.length, 1)
+  const quote = {
+    id,
+    action: 'quote',
+    version: 0,
+    base: 5000,
+    decor: 800,
+    delivery: 0,
+    deposit: 2500,
+    text: 'Торт к 15 часам',
+  }
+  await request('manage-room', { ...quote, deposit: 5900 }, 400)
+  await request('manage-room', quote)
+  const guest = async (fields = {}, status = 200) =>
+    request('room', { action: 'view', key, ...fields }, status)
+  const r = await guest()
+  for (const field of ['name', 'address', 'phone', 'memo', 'note', 'actualCost', 'production', 'nonce'])
+    assert.equal(field in r, false)
+  await guest({ key: 'invalid' }, 404)
+  await guest({ action: 'revise', seq: r.quote.seq, text: 'Изменить цвет' })
+  await guest({ action: 'accept', seq: r.quote.seq }, 409)
+  await request('manage-room', { ...quote, version: 2, decor: 500 })
+  const next = await guest()
+  await guest({ action: 'accept', seq: r.quote.seq }, 409)
+  const result = await guest({ action: 'accept', seq: next.quote.seq })
+  assert.equal(result.total, 5500)
+  assert.equal(result.status, 'Подтверждён')
+  await guest({ action: 'accept', seq: next.quote.seq }, 409)
+  await request(
+    'status',
+    { id, day: days[3].day, version: 0, total: 5500, paid: 0, memo: '', status: 'Готов', load: 1 },
+    409,
+  )
+  await request('operations', { action: 'estimate', id, weight: 2 }, 400)
+  await request('payment', {
+    key,
+    action: 'pay',
+    quoteSeq: next.quote.seq,
+    amount: 2500,
+    mode: 'demo',
+    paid: 0,
+    confirm: true,
+  })
+  await request(
+    'payment',
+    { key, action: 'pay', quoteSeq: next.quote.seq, amount: 3000, mode: 'demo', paid: 0, confirm: true },
+    409,
+  )
+  assert.equal((await guest()).paid, 2500)
+  const { key: replacement } = await request('manage-room', { id, action: 'rotate' })
+  await guest({}, 404)
+  await guest({ key: replacement })
+  await request('manage-room', { action: 'revoke', id })
+  await guest({ key: replacement }, 404)
+  await request('kitchen', {
+    version: 0,
+    action: 'ingredient',
+    name: 'Мука',
+    unit: 'г',
+    stock: 100,
+    pack: 500,
+    price: 100,
+  })
+  await request('kitchen', { version: 1, action: 'stock', id: 1, count: 2 })
+  await request('kitchen', { version: 1, action: 'stock', id: 1, count: 2 }, 409)
+  assert.equal((await request('admin')).book.ingredients[0].stock, 1100)
+  await request('logout', {})
+  await request('manage-room', { id, action: 'rotate' }, 401)
+  await request('kitchen', { version: 2, action: 'stock', id: 1, count: 1 }, 401)
+  const shop = await request('shop')
+  assert.equal('book' in shop, false)
 })

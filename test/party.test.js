@@ -29,13 +29,21 @@ test('Отдельное блюдо и ошибки ввода', () => {
   assert.throws(() => partyMenu(12, null, bites, 0))
 })
 import { cheaper } from '../public/party.js'
-test('Свадьба — сохраняются каравай и количество порций, учитывается лимит даты',()=>{
- const loaf={id:4,unit:'шт.',price:2000,options:'',load:1}
- const premium={...cake,load:1},classic={...cake,id:5,price:1800,load:1}
- const event={people:12,loaf,perPerson:2,cakes:[premium,classic],snacks:[{...bites,load:1}],capacity:4}
- const best=cheaper(event)
- assert.equal(best.sum,9200)
- assert.equal(best.cake.id,5)
- assert.equal(cheaper({...event,capacity:3}),undefined)
- assert.equal(partyMenu(13,null,null,2,'',loaf,bites)[1].qty,2)
+test('Свадьба — сохраняются каравай и количество порций, учитывается лимит даты', () => {
+  const loaf = { id: 4, unit: 'шт.', price: 2000, options: '', load: 1 }
+  const premium = { ...cake, load: 1 },
+    classic = { ...cake, id: 5, price: 1800, load: 1 }
+  const event = {
+    people: 12,
+    loaf,
+    perPerson: 2,
+    cakes: [premium, classic],
+    snacks: [{ ...bites, load: 1 }],
+    capacity: 4,
+  }
+  const best = cheaper(event)
+  assert.equal(best.sum, 9200)
+  assert.equal(best.cake.id, 5)
+  assert.equal(cheaper({ ...event, capacity: 3 }), undefined)
+  assert.equal(partyMenu(13, null, null, 2, '', loaf, bites)[1].qty, 2)
 })

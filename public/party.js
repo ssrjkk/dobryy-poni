@@ -33,20 +33,29 @@ export function partyMenu(people, cake, snack, perPerson, filling, loaf, dessert
     if (!packSize(snack) || ![1, 2, 3, 4].includes(perPerson)) throw Error('Проверьте размер набора.')
     add(snack, Math.ceil((people * perPerson) / packSize(snack)), 1, 0, snack.options.split('|')[0])
   }
-  if(loaf)add(loaf,1,1,0,loaf.options.split('|')[0])
-  if(dessert&&packSize(dessert))add(dessert,Math.ceil(people/packSize(dessert)),1,0,dessert.options.split('|')[0])
+  if (loaf) add(loaf, 1, 1, 0, loaf.options.split('|')[0])
+  if (dessert && packSize(dessert))
+    add(dessert, Math.ceil(people / packSize(dessert)), 1, 0, dessert.options.split('|')[0])
   return lines
 }
 
 // Сохраняем число порций и категории. Менять ассортимент можно только с согласия покупателя.
-export function cheaper({people,cakes,snacks,perPerson,loaf,dessert,capacity}){
- let best
- for(const cake of cakes)for(const snack of snacks){
-  let items
-  try{items=partyMenu(people,cake,snack,perPerson,'',loaf,dessert)}catch{continue}
-  const load=items.reduce((n,i)=>n+[cake,snack,loaf,dessert].find(p=>p?.id===i.id).load*i.qty,0)
-  const sum=items.reduce((n,i)=>n+Math.round(i.weight*i.price)*i.qty,0)
-  if(load<=capacity&&(!best||sum<best.sum))best={sum,cake,snack}
- }
- return best
+export function cheaper({ people, cakes, snacks, perPerson, loaf, dessert, capacity }) {
+  let best
+  for (const cake of cakes)
+    for (const snack of snacks) {
+      let items
+      try {
+        items = partyMenu(people, cake, snack, perPerson, '', loaf, dessert)
+      } catch {
+        continue
+      }
+      const load = items.reduce(
+        (n, i) => n + [cake, snack, loaf, dessert].find((p) => p?.id === i.id).load * i.qty,
+        0,
+      )
+      const sum = items.reduce((n, i) => n + Math.round(i.weight * i.price) * i.qty, 0)
+      if (load <= capacity && (!best || sum < best.sum)) best = { sum, cake, snack }
+    }
+  return best
 }

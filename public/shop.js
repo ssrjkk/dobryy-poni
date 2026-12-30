@@ -1,4 +1,4 @@
-import {preparePhoto,photoData,picker,resetPhoto,remember,links} from './reference.js'
+import { preparePhoto, photoData, picker, resetPhoto, remember, links } from './reference.js'
 import { packSize, partyMenu, cheaper } from './party.js'
 import { inks, portions, suggestedWeight, guestLine, messageLine } from './cake.js'
 import { $, all, h, api, money, dateText, icon, show, toast, monthGrid } from './ui.js'
@@ -317,8 +317,8 @@ function entrance() {
 function planner() {
   const cakes = products.filter((p) => p.unit === 'кг')
   const snacks = products.filter((p) => packSize(p) > 0 && /фуршет|закуск/i.test(p.category))
-  const loaves=products.filter(p=>p.unit!=='кг'&&/каравай|караваи/i.test(p.category))
-  const desserts=products.filter(p=>packSize(p)>0&&/десерт/i.test(p.category))
+  const loaves = products.filter((p) => p.unit !== 'кг' && /каравай|караваи/i.test(p.category))
+  const desserts = products.filter((p) => packSize(p) > 0 && /десерт/i.test(p.category))
   const options = (list, id) =>
     list.map((p) => `<option value="${p.id}" ${p.id === id ? 'selected' : ''}>${h(p.name)}</option>`).join('')
   if (!cakes.length && !snacks.length && !loaves.length && !desserts.length) return checkout(true)
@@ -326,7 +326,7 @@ function planner() {
     `<div class="party-form">
   <form class="stack" id="plan"><h2>Собрать меню</h2>
   <div class="occasions" role="group" aria-label="Повод">
-    ${['Свой вариант','Свадьба','День рождения','Фуршет'].map((name,i)=>`<button type="button" aria-pressed="${!i}" data-event="${i}">${name}</button>`).join('')}
+    ${['Свой вариант', 'Свадьба', 'День рождения', 'Фуршет'].map((name, i) => `<button type="button" aria-pressed="${!i}" data-event="${i}">${name}</button>`).join('')}
   </div>
   <div class="people-line"><label for="people">Сколько гостей?</label>
    <div class="stepper"><button class="round" type="button" aria-label="На одного меньше" id="fewer">${icon('minus')}</button>
@@ -337,9 +337,9 @@ function planner() {
   <label id="flavour">Начинка<select name="filling"></select></label>
   <label ${snacks.length ? '' : 'hidden'}>Закуски<select name="snack"><option value="">Без закусок</option>${options(snacks, snacks[0]?.id)}</select></label>
   <label id="pieces">Закусок на гостя<select name="count"><option value="1">По одной</option><option value="2" selected>По две</option><option value="3">По три</option><option value="4">По четыре</option></select></label>
-  <div class="pair" ${loaves.length||desserts.length?'':'hidden'}>
-   <label ${loaves.length?'':'hidden'}>Каравай<select name="loaf"><option value="">Без каравая</option>${options(loaves)}</select></label>
-   <label ${desserts.length?'':'hidden'}>Десерт на гостя<select name="dessert"><option value="">Без десерта</option>${options(desserts)}</select></label>
+  <div class="pair" ${loaves.length || desserts.length ? '' : 'hidden'}>
+   <label ${loaves.length ? '' : 'hidden'}>Каравай<select name="loaf"><option value="">Без каравая</option>${options(loaves)}</select></label>
+   <label ${desserts.length ? '' : 'hidden'}>Десерт на гостя<select name="dessert"><option value="">Без десерта</option>${options(desserts)}</select></label>
   </div>
   <div class="pair"><label>Бюджет, ₽<input type="number" name="budget" min="1" max="10000000" placeholder="По желанию" inputmode="numeric"></label>
   <label>Дата получения<input type="date" name="occasionDate" min="${days[0].day}" max="${days.at(-1).day}" value="${day}"></label></div>
@@ -356,26 +356,42 @@ function planner() {
   const form = $('#plan'),
     f = form.elements
   $('#see-estimate').onclick = () => $('.bill').scrollIntoView({ block: 'end' })
-  let items = [],occasion='',copy='',note=''
-  all('[data-event]').forEach(button=>button.onclick=()=>{
-    const mode=+button.dataset.event
-    all('[data-event]').forEach(b=>b.setAttribute('aria-pressed',String(b===button)))
-    occasion=mode?button.textContent:''
-    f.cake.value=mode===3&&snacks.length?'':(cakes.find(c=>c.id===settings.featured[0])?.id||cakes[0]?.id||'')
-    f.snack.value=mode===2&&cakes.length?'':snacks[0]?.id||''
-    f.loaf.value=mode===1?loaves[0]?.id||'':''
-    f.dessert.value=mode===2?desserts[0]?.id||'':''
-    f.count.value=mode===3?'3':'2'
-    update()
-  })
-  $('#menu-copy').onclick=async()=>{
-    try{await navigator.clipboard.writeText(copy);$('#menu-copy').textContent='Меню скопировано'}
-    catch{const box=$('#menu-text');box.value=copy;box.hidden=false;box.select()}
+  let items = [],
+    occasion = '',
+    copy = '',
+    note = ''
+  all('[data-event]').forEach(
+    (button) =>
+      (button.onclick = () => {
+        const mode = +button.dataset.event
+        all('[data-event]').forEach((b) => b.setAttribute('aria-pressed', String(b === button)))
+        occasion = mode ? button.textContent : ''
+        f.cake.value =
+          mode === 3 && snacks.length
+            ? ''
+            : cakes.find((c) => c.id === settings.featured[0])?.id || cakes[0]?.id || ''
+        f.snack.value = mode === 2 && cakes.length ? '' : snacks[0]?.id || ''
+        f.loaf.value = mode === 1 ? loaves[0]?.id || '' : ''
+        f.dessert.value = mode === 2 ? desserts[0]?.id || '' : ''
+        f.count.value = mode === 3 ? '3' : '2'
+        update()
+      }),
+  )
+  $('#menu-copy').onclick = async () => {
+    try {
+      await navigator.clipboard.writeText(copy)
+      $('#menu-copy').textContent = 'Меню скопировано'
+    } catch {
+      const box = $('#menu-text')
+      box.value = copy
+      box.hidden = false
+      box.select()
+    }
   }
   function update() {
-    $('#menu-copy').textContent='Скопировать меню'
-    $('#menu-copy').disabled=true
-    $('#menu-text').hidden=true
+    $('#menu-copy').textContent = 'Скопировать меню'
+    $('#menu-copy').disabled = true
+    $('#menu-text').hidden = true
     const cake = product(Number(f.cake.value)),
       snack = product(Number(f.snack.value))
     $('#fewer').disabled = f.people.valueAsNumber <= 1
@@ -390,43 +406,92 @@ function planner() {
         .join('')
     }
     try {
-      const people=f.people.valueAsNumber,loaf=product(+f.loaf.value),dessert=product(+f.dessert.value)
-      const date=f.occasionDate.value,budget=Number(f.budget.value)
-      items = partyMenu(people, cake, snack, +f.count.value, f.filling.value,loaf,dessert)
+      const people = f.people.valueAsNumber,
+        loaf = product(+f.loaf.value),
+        dessert = product(+f.dessert.value)
+      const date = f.occasionDate.value,
+        budget = Number(f.budget.value)
+      items = partyMenu(people, cake, snack, +f.count.value, f.filling.value, loaf, dessert)
       const sum = items.reduce((n, i) => n + cost(i), 0)
       $('#see-estimate').innerHTML = 'К расчёту · ' + money(sum) + icon('down', 17)
       if (cart.length + items.length > 40) throw Error('В корзине может быть до 40 разных позиций.')
       const need = loadFor([...cart, ...items])
       const earliest = days.find((d) => d.free >= need)
-      const slot=days.find(d=>d.day===date)
-      const possible=date?slot?.free>=need:!!earliest
-      const message = possible&&date?'На '+dateText(date)+' хватает мест.':earliest?(date?'На выбранную дату мест не хватает. ':'')+'Ближайшая дата с учётом корзины — '+dateText(earliest.day)+'.':'В календаре нет места для всего меню. Уменьшите заказ или обсудите его с Анной.'
-      let suggestion='',best
-      if(budget>0){
-       suggestion=budget>=sum?'В бюджете остаётся '+money(budget-sum):'Сверх бюджета · '+money(sum-budget)
-       if(sum>budget){
-        const capacity=(date?slot?.free||0:Math.max(...days.map(d=>d.free)))-(cart.length?load():0)
-        best=cheaper({people,cakes:cake?cakes:[null],snacks:snack?snacks:[null],loaf,dessert,perPerson:+f.count.value,capacity})
-        if(best&&best.sum<sum){
-          const changes=[best.cake?.id!==cake?.id?best.cake?.name:'',best.snack?.id!==snack?.id?best.snack?.name:''].filter(Boolean)
-          suggestion+=`<button type="button" class="link" id="reduce">Заменить на «${changes.map(h).join('» и «')}» · ${money(best.sum)}</button>`
-        }else suggestion+='. Попробуйте уменьшить количество закусок или убрать блюдо.'
-       }
+      const slot = days.find((d) => d.day === date)
+      const possible = date ? slot?.free >= need : !!earliest
+      const message =
+        possible && date
+          ? 'На ' + dateText(date) + ' хватает мест.'
+          : earliest
+            ? (date ? 'На выбранную дату мест не хватает. ' : '') +
+              'Ближайшая дата с учётом корзины — ' +
+              dateText(earliest.day) +
+              '.'
+            : 'В календаре нет места для всего меню. Уменьшите заказ или обсудите его с Анной.'
+      let suggestion = '',
+        best
+      if (budget > 0) {
+        suggestion =
+          budget >= sum
+            ? 'В бюджете остаётся ' + money(budget - sum)
+            : 'Сверх бюджета · ' + money(sum - budget)
+        if (sum > budget) {
+          const capacity =
+            (date ? slot?.free || 0 : Math.max(...days.map((d) => d.free))) - (cart.length ? load() : 0)
+          best = cheaper({
+            people,
+            cakes: cake ? cakes : [null],
+            snacks: snack ? snacks : [null],
+            loaf,
+            dessert,
+            perPerson: +f.count.value,
+            capacity,
+          })
+          if (best && best.sum < sum) {
+            const changes = [
+              best.cake?.id !== cake?.id ? best.cake?.name : '',
+              best.snack?.id !== snack?.id ? best.snack?.name : '',
+            ].filter(Boolean)
+            suggestion += `<button type="button" class="link" id="reduce">Заменить на «${changes.map(h).join('» и «')}» · ${money(best.sum)}</button>`
+          } else suggestion += '. Попробуйте уменьшить количество закусок или убрать блюдо.'
+        }
       }
-      note=[occasion,'Гостей — '+people].filter(Boolean).join(' · ')
-      copy=[note,date&&dateText(date,true),...items.map(i=>i.name+(i.filling?' ('+i.filling+')':'')+' — '+i.qty+' × '+(i.unit==='кг'?i.weight+' кг':i.unit)+' · '+money(cost(i))),'Итого '+money(sum)+' без доставки и декора'].filter(Boolean).join('\n')
-      $('#menu-copy').disabled=false
+      note = [occasion, 'Гостей — ' + people].filter(Boolean).join(' · ')
+      copy = [
+        note,
+        date && dateText(date, true),
+        ...items.map(
+          (i) =>
+            i.name +
+            (i.filling ? ' (' + i.filling + ')' : '') +
+            ' — ' +
+            i.qty +
+            ' × ' +
+            (i.unit === 'кг' ? i.weight + ' кг' : i.unit) +
+            ' · ' +
+            money(cost(i)),
+        ),
+        'Итого ' + money(sum) + ' без доставки и декора',
+      ]
+        .filter(Boolean)
+        .join('\n')
+      $('#menu-copy').disabled = false
       $('#estimate').innerHTML =
         items
           .map(
             (i) => `<div class="menu-line"><img src="${product(i.id).image}" alt="">
-      <div><b>${h(i.name)}</b><small>${i.unit === 'кг' ? (i.qty > 1 ? i.qty + ' × ' : '') + String(i.weight).replace('.', ',') + ' кг' :packSize(i)? i.qty + ' × ' + h(i.unit) + ' · всего ' + i.qty * packSize(i) + ' шт.':i.qty+' '+h(i.unit)}</small></div>
+      <div><b>${h(i.name)}</b><small>${i.unit === 'кг' ? (i.qty > 1 ? i.qty + ' × ' : '') + String(i.weight).replace('.', ',') + ' кг' : packSize(i) ? i.qty + ' × ' + h(i.unit) + ' · всего ' + i.qty * packSize(i) + ' шт.' : i.qty + ' ' + h(i.unit)}</small></div>
       <b>${money(cost(i))}</b></div>`,
           )
           .join('') +
-        `<div class="spread total"><b>Меню</b><strong>${money(sum)}</strong></div><small>≈ ${money(Math.ceil(sum/people))} на гостя · без доставки и декора</small>
-         ${suggestion?`<div class="suggest">${suggestion}</div>`:''}<p class="capacity">${message}</p>`
-      if($('#reduce'))$('#reduce').onclick=()=>{f.cake.value=best.cake?.id||'';f.snack.value=best.snack?.id||'';update()}
+        `<div class="spread total"><b>Меню</b><strong>${money(sum)}</strong></div><small>≈ ${money(Math.ceil(sum / people))} на гостя · без доставки и декора</small>
+         ${suggestion ? `<div class="suggest">${suggestion}</div>` : ''}<p class="capacity">${message}</p>`
+      if ($('#reduce'))
+        $('#reduce').onclick = () => {
+          f.cake.value = best.cake?.id || ''
+          f.snack.value = best.snack?.id || ''
+          update()
+        }
       $('#plan-add').disabled = !possible
     } catch (error) {
       items = []
@@ -449,8 +514,8 @@ function planner() {
     update()
     if (!items.length || $('#plan-add').disabled) return
     const was = day
-    day=f.occasionDate.value
-    draft.note=[note,draft.note].filter(Boolean).join('\n').slice(0,800)
+    day = f.occasionDate.value
+    draft.note = [note, draft.note].filter(Boolean).join('\n').slice(0, 800)
     cart.push(...items)
     save()
     basket(
@@ -461,11 +526,12 @@ function planner() {
   }
   $('#enquire').onclick = () => {
     if (!f.people.reportValidity()) return
-    draft.note=(items.length?copy:'Гостей — '+f.people.value).slice(0,800)
-    const chosen=days.find(d=>d.day===f.occasionDate.value)
-    draft.customDay=''
-    if(chosen?.free)draft.customDay=chosen.day
-    else if(f.occasionDate.value)draft.note=draft.note.slice(0,735)+'\nЖелаемая дата — '+dateText(f.occasionDate.value,true)
+    draft.note = (items.length ? copy : 'Гостей — ' + f.people.value).slice(0, 800)
+    const chosen = days.find((d) => d.day === f.occasionDate.value)
+    draft.customDay = ''
+    if (chosen?.free) draft.customDay = chosen.day
+    else if (f.occasionDate.value)
+      draft.note = draft.note.slice(0, 735) + '\nЖелаемая дата — ' + dateText(f.occasionDate.value, true)
     checkout(true)
   }
   update()
@@ -605,6 +671,7 @@ function checkout(custom, msg = '', example = null) {
     <label>Как получить<select name="delivery"><option value="no">Самовывоз · м. Озерки</option><option value="yes">Доставка по Петербургу</option></select></label>
     <label id="address">Адрес доставки<input name="address" maxlength="250" minlength="5" autocomplete="street-address" placeholder="Улица, дом, квартира"></label>
     <label>${example ? 'Что изменить в этом примере?' : custom ? 'Расскажите о заказе' : 'Комментарий'}<textarea name="note" maxlength="800" placeholder="Повод, число гостей, пожелания по времени" ${custom && !example ? 'required minlength="5"' : ''}></textarea></label>
+    <label class="row" id="dispatch" hidden><input type="checkbox" name="dispatchConsent">Разрешаю передать имя, телефон и адрес Яндекс Доставке для расчёта и организации доставки. Без этого согласуем способ отдельно.</label>
     ${picker}
     <details><summary>Как обрабатываются данные</summary><small>${privacy}</small></details>
     <label class="row"><input type="checkbox" name="consent" required>Согласен на обработку данных для связи по заявке</label>
@@ -615,12 +682,14 @@ function checkout(custom, msg = '', example = null) {
   const form = $('#order'),
     el = form.elements
   preparePhoto(form)
-  for (const key of ['name', 'phone', 'address', 'delivery', 'note','time'])
+  for (const key of ['name', 'phone', 'address', 'delivery', 'note', 'time'])
     if (draft[key]) el[key].value = draft[key]
   el.consent.checked = !!draft.consent
+  el.dispatchConsent.checked = !!draft.dispatchConsent
   function update() {
     $('#address').hidden = el.delivery.value !== 'yes'
     el.address.required = !$('#address').hidden
+    $('#dispatch').hidden = $('#address').hidden
     draft = { customDay: draft.customDay, ...Object.fromEntries(new FormData(form)) }
   }
   form.oninput = update
@@ -635,8 +704,8 @@ function checkout(custom, msg = '', example = null) {
     const submit = $('[type=submit]', form)
     submit.disabled = true
     try {
-      const { id,key } = await api('order', {
-        reference:photoData(),
+      const { id, key } = await api('order', {
+        reference: photoData(),
         ...draft,
         exampleId: example?.id,
         exampleImage: example?.image,
@@ -645,17 +714,18 @@ function checkout(custom, msg = '', example = null) {
         day: date,
         delivery: draft.delivery === 'yes',
         consent: el.consent.checked,
+        dispatchConsent: el.dispatchConsent.checked,
         items: custom ? [] : cart,
       })
       resetPhoto()
-      remember(id,key)
+      remember(id, key)
       if (!custom) cart = []
       day = ''
       draft = {}
       nonce = ''
       save()
       show(
-        `<div class="empty">${icon('tick', 52)}<h2>Заявка №${id}</h2><p>${settings.demo ? 'Тестовая заявка сохранена в панели.' : 'Заявка отправлена. Анна свяжется с вами для подтверждения.'}</p><p>${dateText(date, true)}</p></div>${key?`<div class="stack"><a href="/order#${key}" id="track" class="btn full">Открыть мой заказ</a><small>Сохраните личную ссылку, чтобы согласовать смету и общаться с Анной. Пока вкладка открыта, заказ также доступен внизу страницы.</small></div>`:''}<button class="btn outline full" id="done">Готово</button>`,
+        `<div class="empty">${icon('tick', 52)}<h2>Заявка №${id}</h2><p>${settings.demo ? 'Тестовая заявка сохранена в панели.' : 'Заявка отправлена. Анна свяжется с вами для подтверждения.'}</p><p>${dateText(date, true)}</p></div>${key ? `<div class="stack"><a href="/order#${key}" id="track" class="btn full">Открыть мой заказ</a><small>Сохраните личную ссылку, чтобы согласовать смету и общаться с Анной. Пока вкладка открыта, заказ также доступен внизу страницы.</small></div>` : ''}<button class="btn outline full" id="done">Готово</button>`,
       )
       $('#done').onclick = () => dialog.close()
       api('shop')
@@ -785,7 +855,7 @@ async function init() {
   }
   $('#menu').onclick = () =>
     $('#menu').setAttribute('aria-expanded', String($('nav').classList.toggle('open')))
-  $('#plan-direct').onclick=$('#planner').onclick = planner
+  $('#plan-direct').onclick = $('#planner').onclick = planner
   $('nav a[href="#party"]').onclick = (e) => {
     e.preventDefault()
     planner()
@@ -819,7 +889,10 @@ async function init() {
     $(location.hash).scrollIntoView({ behavior: 'instant' })
   }
   const requested = new URL(location.href).searchParams.get('item')
-  if(!requested&&new URL(location.href).searchParams.has('menu')){planner();history.replaceState(null,'','/')}
+  if (!requested && new URL(location.href).searchParams.has('menu')) {
+    planner()
+    history.replaceState(null, '', '/')
+  }
   if (requested) {
     const p = product(Number(requested))
     if (p) {

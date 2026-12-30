@@ -382,44 +382,201 @@ nav button {
     margin-bottom: 14px;
   }
 }
-nav{flex-wrap:wrap}
-@media(min-width:761px){nav button{padding-inline:16px}}
-dialog details[open] summary{margin-bottom:16px}
-.subtabs{display:flex;gap:10px 22px;flex-wrap:wrap;margin-bottom:24px}
-.subtabs button{font-weight:650;border-bottom:2px solid transparent;padding:6px 0}
-.subtabs [aria-pressed=true]{border-color:currentColor;color:var(--wine)}
-.counter{grid-template-columns:minmax(0,1fr)}
-.counter .spread,.summary-bar,.period{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap}
-.period{padding:18px 0;border-top:1px solid #c88487;border-bottom:1px solid #c88487}
-.counter h3{color:var(--wine)}
-.counter .stats{margin:0}
-.counter .stats strong,.summary-bar strong{display:block;font:400 clamp(22px,2.4vw,35px) var(--display);margin-top:5px;color:var(--wine)}
-.summary-bar{background:#ffdbda}
-.blank{display:flex;align-items:center;gap:18px}
-.blank img{width:85px;mix-blend-mode:multiply}
-.supply,.money-row{display:grid;grid-template-columns:1.4fr 1fr 1fr;gap:16px;text-align:left}
-.supply small,.money-row small,.supply button{display:block;margin-top:4px}
-.money-row{grid-template-columns:1.35fr 1fr 1fr auto;align-items:center}
-.money-row:hover{border-color:var(--wine)}
-.measure{display:grid;gap:6px;align-items:center;grid-template-columns:minmax(0,1fr) 28% auto}
-.measure input,.measure select{padding-inline:6px}
-@media(max-width:760px){
- .subtabs{gap:8px 14px;font-size:14px}
- .counter .pair{width:100%;gap:6px}
- .counter .pair input{padding:10px 5px;font-size:14px}
- .counter .stats{grid-template-columns:1fr 1fr}
- .counter .stats .box:first-child{grid-column:1/3}
- .counter .stats .box{font-size:14px;padding:12px}
- .supply,.money-row{grid-template-columns:1fr 1fr;gap:12px;font-size:14px}
- .supply div:first-child,.money-row div:first-child{grid-column:1/3}
- .money-row svg{display:none}
- .summary-bar{padding:18px}
- .counter .btn{padding-inline:14px}
- .blank img{width:58px}
+nav {
+  flex-wrap: wrap;
 }
-@media print{
- .accounting header,.accounting nav,.accounting button,.accounting .period,.accounting .subtabs,.accounting .heading,.accounting #toast,.accounting .actions{display:none}
- .accounting,.accounting .box{background:white;box-shadow:none}
- .accounting .box{break-inside:avoid;padding:10px}
- .accounting .wrap{width:100%}
+@media (min-width: 761px) {
+  nav button {
+    padding-inline: 16px;
+  }
+}
+dialog details[open] summary {
+  margin-bottom: 16px;
+}
+.subtabs {
+  display: flex;
+  gap: 10px 22px;
+  flex-wrap: wrap;
+  margin-bottom: 24px;
+}
+.subtabs button {
+  font-weight: 650;
+  border-bottom: 2px solid transparent;
+  padding: 6px 0;
+}
+.subtabs [aria-pressed='true'] {
+  border-color: currentColor;
+  color: var(--wine);
+}
+.counter {
+  grid-template-columns: minmax(0, 1fr);
+}
+.counter .spread,
+.summary-bar,
+.period {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+.period {
+  padding: 18px 0;
+  border-top: 1px solid #c88487;
+  border-bottom: 1px solid #c88487;
+}
+.counter h3 {
+  color: var(--wine);
+}
+.counter .stats {
+  margin: 0;
+}
+.counter .stats strong,
+.summary-bar strong {
+  display: block;
+  font: 400 clamp(22px, 2.4vw, 35px) var(--display);
+  margin-top: 5px;
+  color: var(--wine);
+}
+.summary-bar {
+  background: #ffdbda;
+}
+.blank {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+}
+.blank img {
+  width: 85px;
+  mix-blend-mode: multiply;
+}
+.supply,
+.money-row {
+  display: grid;
+  grid-template-columns: 1.4fr 1fr 1fr;
+  gap: 16px;
+  text-align: left;
+}
+.supply small,
+.money-row small,
+.supply button {
+  display: block;
+  margin-top: 4px;
+}
+.money-row {
+  grid-template-columns: 1.35fr 1fr 1fr auto;
+  align-items: center;
+}
+.money-row:hover {
+  border-color: var(--wine);
+}
+.measure {
+  display: grid;
+  gap: 6px;
+  align-items: center;
+  grid-template-columns: minmax(0, 1fr) 28% auto;
+}
+.measure input,
+.measure select {
+  padding-inline: 6px;
+}
+@media (max-width: 760px) {
+  .subtabs {
+    gap: 8px 14px;
+    font-size: 14px;
+  }
+  .counter .pair {
+    width: 100%;
+    gap: 6px;
+  }
+  .counter .pair input {
+    padding: 10px 5px;
+    font-size: 14px;
+  }
+  .counter .stats {
+    grid-template-columns: 1fr 1fr;
+  }
+  .counter .stats .box:first-child {
+    grid-column: 1/3;
+  }
+  .counter .stats .box {
+    font-size: 14px;
+    padding: 12px;
+  }
+  .supply,
+  .money-row {
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+    font-size: 14px;
+  }
+  .supply div:first-child,
+  .money-row div:first-child {
+    grid-column: 1/3;
+  }
+  .money-row svg {
+    display: none;
+  }
+  .summary-bar {
+    padding: 18px;
+  }
+  .counter .btn {
+    padding-inline: 14px;
+  }
+  .blank img {
+    width: 58px;
+  }
+}
+@media print {
+  .accounting header,
+  .accounting nav,
+  .accounting button,
+  .accounting .period,
+  .accounting .subtabs,
+  .accounting .heading,
+  .accounting #toast,
+  .accounting .actions {
+    display: none;
+  }
+  .accounting,
+  .accounting .box {
+    background: white;
+    box-shadow: none;
+  }
+  .accounting .box {
+    break-inside: avoid;
+    padding: 10px;
+  }
+  .accounting .wrap {
+    width: 100%;
+  }
+}
+
+.room-editor .box [data-refund] {
+  display: block;
+  margin-top: 12px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: 10px 14px;
+}
+.room-editor .box small {
+  display: block;
+}
+#services .box {
+  overflow-wrap: anywhere;
+}
+@media (max-width: 570px) {
+  #services .pair {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (min-width: 910px) and (max-width: 1260px) {
+  nav {
+    gap: 2px;
+    justify-content: space-between;
+  }
+  nav button {
+    padding: 10px 8px;
+    font-size: 14px;
+  }
 }
