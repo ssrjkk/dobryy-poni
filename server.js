@@ -1,3 +1,5 @@
+import {book,editKitchen,statusCosts} from './kitchen.js'
+import {createRoom,guestRoom,bakeRoom,validateUpdate} from './rooms.js'
 import { inks, suggestedWeight } from './public/cake.js'
 import { createServer } from 'node:http'
 import { readFileSync, writeFileSync, existsSync } from 'node:fs'
@@ -34,6 +36,10 @@ function num(x, min, max) {
   check(Number.isSafeInteger(x) && x >= min && x <= max)
   return x
 }
+function clock(value=''){
+  check(value===''||typeof value==='string'&&/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(value),'Укажите время в формате ЧЧ:ММ')
+  return value
+ }
 const today = () => new Date(Date.now() + 10800000).toISOString().slice(0, 10)
 const shift = (day, n) => new Date(Date.parse(day) + n * 86400000).toISOString().slice(0, 10)
 function validDay(day, lead = 0) {
@@ -104,6 +110,7 @@ function manualOrder(input) {
     name: str(input.name, 70, 1),
     phone,
     source,
+    time:clock(input.time),
     address,
     delivery: !!address,
     note: str(input.note, 800, 1),
@@ -199,6 +206,7 @@ function order(input) {
     address,
     note,
     custom,
+    time:clock(input.time),
     example,
     items,
     total,
@@ -209,7 +217,7 @@ function order(input) {
   const result = db
     .prepare("INSERT INTO orders(day,load,status,paid,json,nonce) VALUES(?,?,'Новый',0,?,?)")
     .run(input.day, load, json, nonce)
-  return { id: result.lastInsertRowid, fresh: true }
+  return { id: result.lastInsertRowid, key:createRoom(result.lastInsertRowid,input), fresh: true }
 }
 function photo(path) {
   check(
@@ -325,6 +333,10 @@ function edit(url, b) {
       check(taken - credit + load <= limit, 'Недостаточно мест. Измените лимит в календаре.', 409)
     }
     const data = JSON.parse(row.json)
+    b.time=clock(b.time??data.time)
+    statusCosts(b,data)
+    validateUpdate(row,data,b)
+    data.time=b.time
     data.memo = str(b.memo, 800)
     data.total = num(b.total, 0, 1000000000)
     check(b.paid <= data.total, 'Предоплата больше суммы заказа')
@@ -361,8 +373,8 @@ async function body(req, limit) {
   }
   return Buffer.concat(parts)
 }
-async function notify(id) {
-  const text = 'Новая заявка №' + id + '. Откройте раздел «Заказы» в панели пекарни.'
+async function notify(id,subject='Новая заявка') {
+  const text = subject+' №' + id + '. Откройте раздел «Заказы» в панели пекарни.'
   const { TELEGRAM_TOKEN, TELEGRAM_CHAT, MAX_TOKEN, MAX_CHAT } = process.env
   async function post(url, data, headers = {}) {
     try {
@@ -449,7 +461,7 @@ async function handle(req, res) {
     return send(res, photo.body, types.webp)
   }
   if (!url.startsWith('/api/')) {
-    const file = { '/': '/index.html', '/admin': '/admin.html', '/admin/': '/admin.html' }[url] || url
+    const file = { '/': '/index.html','/order':'/order.html', '/admin': '/admin.html', '/admin/': '/admin.html' }[url] || url
     check(
       get &&
         /^\/(images\/|fonts\/)?[a-zA-Z0-9-]+\.(html|css|js|ttf|webp|svg)$/.test(file) &&
@@ -458,7 +470,7 @@ async function handle(req, res) {
       404,
     )
     const ext = file.split('.').pop()
-    if (ext === 'html' && (config().demo || file === '/admin.html'))
+    if (ext === 'html' && (config().demo || file === '/admin.html' || file==='/order.html'))
       res.setHeader('X-Robots-Tag', 'noindex, nofollow')
     if (file === '/index.html') return send(res, storefront(req.url.split('?')[1]), types.html)
     if (['webp', 'ttf'].includes(ext)) res.setHeader('Cache-Control', 'public, max-age=86400')
@@ -490,7 +502,7 @@ async function handle(req, res) {
     if (url !== '/api/photo') {
       check(req.headers['content-type'] === 'application/json')
       try {
-        b = JSON.parse(await body(req, 60000))
+        b = JSON.parse(await body(req, url==='/api/order'?1400000:60000))
       } catch {
         check(false, 'Не удалось прочитать данные')
       }
@@ -504,28 +516,38 @@ async function handle(req, res) {
       res.setHeader('Set-Cookie', 'session=' + key + cookie + '; Max-Age=43200')
       return send(res, { ok: true })
     }
+    if(url==='/api/room'){
+      rate(ip+'room',600)
+      if(b.action!=='view')rate(ip+'message',50)
+      const room=transaction(()=>guestRoom(b))
+      if(b.action!=='view'&&!room.demo&&!config().demo)void notify(room.id,'Ответ клиента по заказу')
+      return send(res,room)
+    }
     if (url === '/api/order') {
       rate(ip + 'order', 30)
-      const { id, fresh } = transaction(() => order(b))
+      const { id, fresh,key } = transaction(() => order(b))
       if (fresh && !config().demo) void notify(id)
-      return send(res, { id })
+      return send(res, { id,key })
     }
   }
   check(sessions.get(sid) > Date.now(), 'Войдите в панель', 401)
   if (get && url === '/api/admin') {
     const orders = db
-      .prepare('SELECT * FROM orders ORDER BY id DESC')
+      .prepare('SELECT *,EXISTS (SELECT 1 FROM inspiration WHERE orderId=orders.id) hasReference FROM orders ORDER BY id DESC')
       .all()
-      .map(({ id, day, status, load, paid, json }) => ({ id, day, status, load, paid, ...JSON.parse(json) }))
+      .map(({ id, day, status, load, paid, json,hasReference }) => ({ id, day, status, load, paid,hasReference, ...JSON.parse(json) }))
     return send(res, {
       settings: config(),
       days: calendar(),
+      book:book(),
       orders,
       examples: gallery(true),
       products: catalog(),
     })
   }
   check(!get)
+  if(url==='/api/kitchen')return send(res,transaction(()=>editKitchen(b)))
+  if(url==='/api/manage-room')return send(res,transaction(()=>bakeRoom(b)))
   if (url === '/api/manual')
     return send(
       res,

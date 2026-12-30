@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,nofollow"><title>Мой заказ</title>
+<link rel="icon" href="/images/runner.webp"><link rel="stylesheet" href="/base.css"><link rel="stylesheet" href="/room.css">
+<script type="module" src="/order.js"></script>
+</head>
+<body class="private-page">
+<main class="wrap">
+<header class="spread"><a href="/" class="row"><img src="/images/runner.webp" alt="" width="70">На витрину</a><div class="row"><button class="link" id="copy">Скопировать ссылку</button><button class="round" id="reload" aria-label="Обновить">↻</button></div></header>
+<p class="error" role="alert" id="failure"></p>
+<div id="status" aria-live="polite">Открываем заказ…</div>
+<div class="order-layout" hidden>
+<div class="stack" id="summary"></div>
+<div class="stack">
+ <section class="paper chat"><h2>Переписка с Анной</h2>
+ <div class="thread" id="thread" role="log"></div>
+ <form class="stack" id="customer-chat">
+ <label>Сообщение<textarea name="text" required maxlength="800" placeholder="Хочу уточнить детали…"></textarea></label>
+ <button class="btn">Отправить</button></form>
+ </section>
+ <small>Сохраните ссылку в надёжном месте. Любой, у кого она есть, может читать сообщения и согласовать смету. На общем устройстве закройте вкладку после работы.</small>
+</div></div>
+</main>
+<dialog></dialog><div id="toast" hidden role="status"></div>
+</body></html>
