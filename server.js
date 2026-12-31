@@ -1,8 +1,9 @@
 import { payInfo, payMode, charge, protectCharge, hook, refundOrder, verifyPending } from './payments.js'
 import { shipMode, shipInfo, courier, protectDelivery, trackLive } from './courier.js'
+import { configureDigest, digestPreview, sendDigest } from './digest.js'
 import { deliver, getOrder, notify, on, outbox, retry } from './integrations.js'
 import { book, editKitchen, statusCosts, movements } from './kitchen.js'
-import { createRoom, guestRoom, bakeRoom, validateUpdate } from './rooms.js'
+import { createRoom, guestRoom, guestDesign, bakeRoom, validateUpdate } from './rooms.js'
 import { inks, suggestedWeight } from './public/cake.js'
 import { createServer } from 'node:http'
 import { readFileSync, writeFileSync, existsSync } from 'node:fs'
@@ -505,7 +506,14 @@ async function handle(req, res) {
     if (url !== '/api/photo') {
       check(req.headers['content-type'] === 'application/json')
       try {
-        b = JSON.parse(await body(req, url === '/api/order' ? 1400000 : 60000))
+        b = JSON.parse(
+          await body(
+            req,
+            url === '/api/order' || (url === '/api/manage-room' && sessions.get(sid) > Date.now())
+              ? 1400000
+              : 60000,
+          ),
+        )
       } catch {
         check(false, 'Не удалось прочитать данные')
       }
@@ -518,6 +526,10 @@ async function handle(req, res) {
       sessions.set(key, Date.now() + 43200000)
       res.setHeader('Set-Cookie', 'session=' + key + cookie + '; Max-Age=43200')
       return send(res, { ok: true })
+    }
+    if (url === '/api/design') {
+      rate(ip + 'design', 120)
+      return send(res, guestDesign(b))
     }
     if (url === '/api/payment') {
       rate(ip + 'pay', 80)
@@ -546,7 +558,12 @@ async function handle(req, res) {
   }
   check(sessions.get(sid) > Date.now(), 'Войдите в панель', 401)
   if (get && url === '/api/admin') {
-    const deliveries=new Map(db.prepare('SELECT orderId,json FROM dispatch').all().map(r=>[r.orderId,JSON.parse(r.json)]))
+    const deliveries = new Map(
+      db
+        .prepare('SELECT orderId,json FROM dispatch')
+        .all()
+        .map((r) => [r.orderId, JSON.parse(r.json)]),
+    )
     const orders = db
       .prepare(
         'SELECT *,EXISTS (SELECT 1 FROM inspiration WHERE orderId=orders.id) hasReference FROM orders ORDER BY id DESC',
@@ -560,8 +577,10 @@ async function handle(req, res) {
         paid,
         hasReference,
         ...JSON.parse(json),
-        dispatchStatus:deliveries.get(id)?.status,
-        carrierCost:['delivered','delivered_finish'].includes(deliveries.get(id)?.status)?deliveries.get(id).price:undefined,
+        dispatchStatus: deliveries.get(id)?.status,
+        carrierCost: ['delivered', 'delivered_finish'].includes(deliveries.get(id)?.status)
+          ? deliveries.get(id).price
+          : undefined,
       }))
     return send(res, {
       settings: config(),
@@ -581,9 +600,15 @@ async function handle(req, res) {
       max: on('MAX'),
       demo: sample.demo,
       messages: outbox(),
+      digest: digestPreview(),
     })
   }
   check(!get)
+  if (url === '/api/digest') {
+    configureDigest(b)
+    sendDigest()
+    return send(res, digestPreview())
+  }
   if (url === '/api/retry') {
     retry(b.id)
     return send(res, { ok: true })
@@ -601,7 +626,7 @@ async function handle(req, res) {
       status: latest.status,
     })
   }
-  if (url === '/api/movements') return send(res,movements(b.before))
+  if (url === '/api/movements') return send(res, movements(b.before))
   if (url === '/api/kitchen')
     return send(
       res,
@@ -680,6 +705,7 @@ function schedule(task, delay) {
   setInterval(poll, delay).unref()
   poll()
 }
+schedule(() => sendDigest(), 60000)
 schedule(deliver, 10000)
 schedule(verifyPending, 60000)
 schedule(trackLive, 90000)

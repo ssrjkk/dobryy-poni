@@ -1,3 +1,4 @@
+import { eventFile } from './calendar-file.js'
 import { $, api, h, dateText, money, icon, toast } from './ui.js'
 import { timeline, quoteState, breakdown, copyLink } from './room-ui.js'
 const returning = new URL(location.href).searchParams.has('return')
@@ -13,7 +14,39 @@ const steps = ['Новый', 'Подтверждён', 'Готовится', 'Г
 const chat = $('#customer-chat')
 let previous = '',
   busy = false
+let sketch
+function displayDesign(q) {
+  const root = $('#design')
+  const approve = $('#approve')
+  if (!root) return
+  const retry = () => {
+    if (!root.isConnected) return
+    root.innerHTML =
+      '<p class="error">Не удалось загрузить эскиз. Проверьте, что смета актуальна.</p><button type="button" class="link">Загрузить ещё раз</button>'
+    $('button', root).onclick = () => displayDesign(q)
+  }
+  if (approve) approve.disabled = true
+  root.innerHTML = '<small>Загружаем эскиз…</small>'
+  const load = async () => {
+    if (sketch?.seq !== q.seq) {
+      const data = await api('design', { key, seq: q.seq })
+      if (!root.isConnected) return
+      sketch = { seq: q.seq, image: data.image }
+    }
+    const image = new Image()
+    image.alt = 'Эскиз оформления к смете'
+    image.src = 'data:image/webp;base64,' + sketch.image
+    await image.decode()
+    if (!root.isConnected) return
+    root.innerHTML = '<figcaption>Эскиз оформления</figcaption>'
+    root.appendChild(image)
+    if (approve) approve.disabled = false
+  }
+  load().catch(retry)
+}
 function showRoom(o) {
+  const draft = $('#revision-text')?.value
+  const draftSeq = $('#revision-text')?.dataset.seq
   const closed = ['Выдан', 'Отменён'].includes(o.status)
   const q = o.quote
   const pending = q?.state === 'waiting'
@@ -24,8 +57,9 @@ function showRoom(o) {
   $('#summary').innerHTML = `${
     q
       ? `<section class="paper stack estimate"><div class="spread"><h2>Смета</h2><strong>${quoteState[q.state]}</strong></div>
+ ${q.design ? '<figure id="design"></figure>' : ''}
  ${breakdown(q, o.paid)}
- ${pending ? `<button class="btn full" id="approve">Согласовать · ${money(q.total)}</button><button class="link" id="change-quote">Запросить изменения</button><small>Подтверждение фиксирует сумму и дату. ${o.payment.mode === 'off' ? 'Оплату согласуйте с Анной отдельно.' : 'Кнопка оплаты появится после подтверждения.'}</small>` : ''}</section>`
+ ${pending ? `<button class="btn full" id="approve">${q.design ? 'Принять эскиз и смету' : 'Согласовать'} · ${money(q.total)}</button><button class="link" id="change-quote">Запросить изменения</button><small>Подтверждение фиксирует сумму и дату. ${o.payment.mode === 'off' ? 'Оплату согласуйте с Анной отдельно.' : 'Кнопка оплаты появится после подтверждения.'}</small>` : ''}</section>`
       : ''
   }
  <section class="paper stack"><h2>Состав заказа</h2>
@@ -38,6 +72,23 @@ function showRoom(o) {
  ${o.total && o.status !== 'Отменён' ? `<div class="spread"><span>Остаток</span><b>${money(o.total - o.paid)}</b></div>` : ''}</div>`
  }
  ${o.demo ? '<small>Демонстрационный заказ. Не отправляйте деньги и личные данные.</small>' : ''}</section>`
+  if (q?.design) displayDesign(q)
+  else sketch = null
+  if (!closed && o.status !== 'Новый') {
+    $('#status').insertAdjacentHTML(
+      'beforeend',
+      `<button class="link" type="button" id="save-date">${icon('calendar', 17)} Добавить в календарь</button>`,
+    )
+    $('#save-date').onclick = () => {
+      const url = URL.createObjectURL(new Blob([eventFile(o)], { type: 'text/calendar;charset=utf-8' }))
+      const link = document.createElement('a')
+      link.href = url
+      link.download = 'Заказ-' + o.id + '.ics'
+      link.click()
+      setTimeout(() => URL.revokeObjectURL(url), 5000)
+      toast('Если дата изменится, обновите запись в календаре вручную')
+    }
+  }
   const pay = o.payment,
     ship = o.shipping
   if (ship)
@@ -101,27 +152,38 @@ function showRoom(o) {
   chat.hidden = closed
   if (pending) {
     $('#approve').onclick = () => {
-      if (confirm('Согласовать сумму ' + money(q.total) + ' на ' + dateText(o.day, true) + '?'))
-        refresh('accept', { seq: q.seq })
+      if (
+        confirm(
+          (q.design ? 'Согласовать эскиз и сумму ' : 'Согласовать сумму ') +
+            money(q.total) +
+            ' на ' +
+            dateText(o.day, true) +
+            '?',
+        )
+      )
+        refresh('accept', { seq: q.seq, acceptDesign: !!q.design })
     }
     $('#change-quote').onclick = () => {
       const form = document.createElement('form')
       form.className = 'stack'
       form.innerHTML =
-        '<label>Что нужно изменить?<textarea name="revision" required maxlength="760"></textarea></label><button class="btn outline">Отправить пожелания</button>'
+        '<label>Что нужно изменить?<textarea id="revision-text" name="revision" required maxlength="760"></textarea></label><button class="btn outline">Отправить пожелания</button>'
       $('#change-quote').replaceWith(form)
-      form.elements.revision.focus()
+      form.elements.revision.dataset.seq = q.seq
+      if (draft && draftSeq === String(q.seq)) form.elements.revision.value = draft
+      else form.elements.revision.focus()
       form.onsubmit = (e) => {
         e.preventDefault()
         refresh('revise', { seq: q.seq, text: form.elements.revision.value })
       }
     }
+    if (draft && draftSeq === String(q.seq)) $('#change-quote').click()
   }
 }
 async function refresh(action = 'view', payload = {}) {
   if (busy) return
   busy = true
-  const controls = Array.from(document.querySelectorAll('button'))
+  const controls = Array.from(document.querySelectorAll('button:enabled'))
   controls.forEach((el) => (el.disabled = true))
   try {
     const o = await api('room', { key, action, ...payload })
@@ -135,6 +197,8 @@ async function refresh(action = 'view', payload = {}) {
   } catch (e) {
     $('#failure').textContent = e.message
     if (e.status === 404) {
+      sketch = null
+      $('#summary').textContent = $('#thread').textContent = ''
       $('#status').textContent = ''
       $('.order-layout').hidden = true
       previous = ''

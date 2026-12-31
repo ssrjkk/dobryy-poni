@@ -272,3 +272,39 @@
     height: 33px;
   }
 }
+#design {
+  margin: 0;
+  padding: 10px;
+  background: #ffe1de;
+  border-radius: 16px;
+}
+#design figcaption {
+  color: var(--wine);
+  font-weight: 700;
+  font-size: 14px;
+  margin: 0 0 8px 3px;
+}
+#design img {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-height: 430px;
+  object-fit: contain;
+  border-radius: 10px;
+}
+#save-date {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+  margin: 24px auto 0;
+}
+#design-file {
+  padding: 10px;
+  font-size: 13px;
+  overflow: hidden;
+  min-width: 0;
+}
+.room-editor #preview-design[hidden] {
+  display: none;
+}

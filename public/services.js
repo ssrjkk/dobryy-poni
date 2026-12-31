@@ -36,6 +36,14 @@ export async function services(root) {
       .map(([name, state]) => `<div class="box"><h3>${name}</h3><p>${state}</p></div>`)
       .join('')}</div>
   <small>Режимы определяются настройками сервера. Отсутствие ошибки настройки не подтверждает действительность ключей. Данные для подключения в кабинет не передаются.</small>
+  <div class="box stack">
+  <h3>Ежедневная сводка</h3>
+  <small>Число заказов на сегодня и завтра, до десяти дел по срочности. Без имён, адресов и сумм. ${data.demo ? 'Демо · запись только в журнале. Для рабочего режима настройте отдельно.' : 'Отправка в настроенные чаты пекаря.'}</small>
+  <div class="pair digest-settings"><div class="stack"><label>Время по Москве<select id="digest-hour"><option value="">Выключено</option>${Array.from({ length: 24 }, (_, i) => `<option value="${i}" ${data.digest.hour === i ? 'selected' : ''}>${String(i).padStart(2, '0')}:00</option>`).join('')}</select></label>
+  <small>Один раз в день. Если выбранный час уже прошёл, сводка попадёт в очередь сразу после включения или запуска сервера.</small>
+  <button class="btn" id="save-digest">Сохранить расписание</button></div>
+  <div class="message-preview"><small>Пример на сейчас</small><p>${h(data.digest.body)}</p></div></div>
+  </div>
   <div class="heading"><h3>Журнал уведомлений</h3><button class="link" id="update-log">Обновить</button></div>
   <small>Последние 80 сообщений. При ошибках отправки система пробует ещё четыре раза. Сообщения содержат номер заказа без данных клиента.</small>
   ${
@@ -43,12 +51,34 @@ export async function services(root) {
       .map(
         (
           m,
-        ) => `<div class="box"><div class="spread"><b>${m.channel} · №${m.orderId}</b><b>${states[m.status]}</b></div><p>${h(m.body)}</p>
+        ) => `<div class="box"><div class="spread"><b>${m.channel} · ${m.orderId == null ? 'Сводка' : '№' + m.orderId}</b><b>${states[m.status]}</b></div><p class="notification-body">${h(m.body)}</p>
   <small>${new Date(m.created).toLocaleString('ru-RU', { timeZone: 'Europe/Moscow' })} МСК · Попыток ${m.attempts}</small>
   ${!data.demo && ['failed', 'disabled'].includes(m.status) ? `<button class="link" data-retry="${m.id}">Повторить</button>` : ''}</div>`,
       )
       .join('') || '<p class="box">Новые заказы и ответы клиентов появятся здесь.</p>'
   }`
+    $('#save-digest', body).onclick = async (e) => {
+      const button = e.target
+      const value = $('#digest-hour', body).value
+      if (
+        !data.demo &&
+        value !== '' &&
+        !confirm(
+          'Включить отправку сводки в настроенные чаты? Если время уже наступило, сообщение попадёт в очередь сейчас.',
+        )
+      )
+        return
+      button.disabled = true
+      try {
+        await api('digest', { demo: data.demo, hour: value === '' ? null : Number(value) })
+        toast(value === '' ? 'Сводка выключена' : 'Расписание сохранено')
+        await services(root)
+      } catch (e) {
+        toast(e.message)
+      } finally {
+        button.disabled = false
+      }
+    }
     $('#update-log', body).onclick = () => services(root)
     all('[data-retry]', body).forEach(
       (btn) =>
@@ -77,6 +107,7 @@ function delivery(o, s) {
    s.status
      ? `<div class="box"><b>${h(s.label)}</b><p>Оценка · ${money(s.estimate)}</p>
  ${s.price != null ? `<p>Тариф по заявке · ${money(s.price)}</p>` : ''}
+ ${o.quote?.state === 'accepted' && s.price != null ? `<small>В смете · ${money(o.quote.delivery)}. ${s.price > o.quote.delivery ? 'Тариф выше на ' + money(s.price - o.quote.delivery) : s.price < o.quote.delivery ? 'Тариф ниже на ' + money(o.quote.delivery - s.price) : 'Совпадает с тарифом'}.</small>` : ''}
  ${s.claim ? `<small>Заявка · ${h(s.claim)}</small>` : ''}</div>`
      : ''
  }
@@ -116,6 +147,8 @@ export async function operations(o, load, back) {
    <h2>Оплата и доставка</h2>
    <div><h3>ЮKassa</h3><small>${modes[p.mode]}</small></div>
    <div class="spread"><b>Учтено · ${money(data.paid)}</b><span>Онлайн · ${money(p.received)}</span></div>
+   ${o.quote?.state === 'accepted' && o.quote.deposit > data.paid ? `<b>До предоплаты осталось ${money(o.quote.deposit - data.paid)}</b>` : ''}
+   ${o.total > data.paid ? `<b>Остаток по заказу · ${money(o.total - data.paid)}</b>` : ''}
    <small>После принятия сметы заказчик может оплатить сначала предоплату, затем остаток. При ручном учёте укажите общую внесённую сумму вместе с онлайн-платежами.</small>
    ${p.charges
      .map(

@@ -26,10 +26,10 @@ export function orderParts(o, book) {
   })
 }
 export function recipeCost(o, book) {
- const parts=orderParts(o,book)
- return parts.length && parts.every(p=>p.recipe)
- ? round(parts.reduce((n,p)=>n+unitCost(p.recipe,book.ingredients)*p.amount,0))
- : null
+  const parts = orderParts(o, book)
+  return parts.length && parts.every((p) => p.recipe)
+    ? round(parts.reduce((n, p) => n + unitCost(p.recipe, book.ingredients) * p.amount, 0))
+    : null
 }
 
 export function requirements(orders, book) {
@@ -61,7 +61,7 @@ export function accounts(orders, book) {
     .filter((o) => !['Новый', 'Отменён'].includes(o.status))
     .map((o) => {
       const calculated = o.consumption?.cost ?? recipeCost(o, book)
-      const cost = o.actualCost ?? (calculated == null ? null : round(calculated+(o.carrierCost||0)))
+      const cost = o.actualCost ?? (calculated == null ? null : round(calculated + (o.carrierCost || 0)))
       return {
         id: o.id,
         day: o.day,
@@ -72,7 +72,7 @@ export function accounts(orders, book) {
         cost,
         actual: o.actualCost != null,
         frozen: !!o.consumption,
-        carrierCost:o.carrierCost,
+        carrierCost: o.carrierCost,
         margin: cost == null ? null : round(o.total - cost),
       }
     })

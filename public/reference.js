@@ -1,3 +1,21 @@
+export async function webp(f) {
+  let bitmap
+  try {
+    if (f.size > 15e6 || !['image/jpeg', 'image/png', 'image/webp'].includes(f.type)) throw Error()
+    bitmap = await createImageBitmap(f)
+    const scale = Math.min(1, 1350 / Math.max(bitmap.width, bitmap.height))
+    const canvas = document.createElement('canvas')
+    canvas.width = Math.max(1, Math.round(scale * bitmap.width))
+    canvas.height = Math.max(1, Math.round(scale * bitmap.height))
+    canvas.getContext('2d').drawImage(bitmap, 0, 0, canvas.width, canvas.height)
+    let data = canvas.toDataURL('image/webp', 0.84)
+    if (data.length > 1280000) data = canvas.toDataURL('image/webp', 0.58)
+    if (data.length > 1280000 || !data.startsWith('data:image/webp;base64,')) throw Error()
+    return data.split(',')[1]
+  } finally {
+    bitmap?.close()
+  }
+}
 import { $, h, toast } from './ui.js'
 // Снимок готовится на устройстве и отправляется вместе с заявкой.
 let attachment = '',
@@ -43,20 +61,10 @@ export function preparePhoto(form) {
     attachment = ''
     paint()
     state.textContent = 'Готовим снимок…'
-    let bitmap
     try {
-      if (f.size > 15e6 || !['image/jpeg', 'image/png', 'image/webp'].includes(f.type)) throw Error()
-      bitmap = await createImageBitmap(f)
-      const scale = Math.min(1, 1350 / Math.max(bitmap.width, bitmap.height))
-      const canvas = document.createElement('canvas')
-      canvas.width = Math.max(1, Math.round(scale * bitmap.width))
-      canvas.height = Math.max(1, Math.round(scale * bitmap.height))
-      canvas.getContext('2d').drawImage(bitmap, 0, 0, canvas.width, canvas.height)
-      let data = canvas.toDataURL('image/webp', 0.84)
-      if (data.length > 1280000) data = canvas.toDataURL('image/webp', 0.58)
-      if (data.length > 1280000 || !data.startsWith('data:image/webp;base64,')) throw Error()
+      const data = await webp(f)
       if (editing === rev && form.isConnected) {
-        attachment = data.split(',')[1]
+        attachment = data
         paint()
       }
     } catch {
@@ -65,7 +73,6 @@ export function preparePhoto(form) {
         file.value = ''
       }
     } finally {
-      bitmap?.close()
       if (editing === rev) submit.disabled = $('#pick', form).disabled = false
     }
   }

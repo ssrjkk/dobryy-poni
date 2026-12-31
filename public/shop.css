@@ -2205,19 +2205,76 @@ body:has(dialog[open]) #quick-bag {
     border-bottom: 1px dashed currentColor;
   }
 }
-#plan-notice:empty {display:none}
-#menu-tools {display:flex; flex-wrap:wrap; justify-content:center; align-items:center; gap:8px 18px; min-width:0; width:100%}
-#menu-tools button {font-size:13px}
-#menu-tools button svg {vertical-align:text-bottom}
-#menu-tools button:disabled {opacity:.65}
-#compare {background:#fff8ea;padding:5px 12px;border-radius:18px}
-#plan-shelf {background:#fff5e7; padding:clamp(16px,3vw,42px); border-top:1px solid var(--line)}
-#plan-shelf p {font-size:13px; margin:8px 0 18px}
-.variants {display:grid; grid-template-columns:repeat(auto-fit, minmax(min(100%,255px),1fr));gap:14px}
-.variants article {display:flex;flex-direction:column; background:#ffdfdd; padding:18px; border-radius:18px; min-width:0; gap:4px;overflow-wrap:anywhere}
-.variants article:nth-child(2) {background:#f5e6d7}
-.variants .menu-line img {width:40px; height:40px}
-.variants .menu-line small {display:block}
-.variant-cost {display:grid; margin-top:auto; padding:15px 0}
-.variant-cost strong {font:24px var(--display);color:var(--wine)}
-.variants .link {font-size:12px}
+#plan-notice:empty {
+  display: none;
+}
+#menu-tools {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: 8px 18px;
+  min-width: 0;
+  width: 100%;
+}
+#menu-tools button {
+  font-size: 13px;
+}
+#menu-tools button svg {
+  vertical-align: text-bottom;
+  display: inline-block;
+}
+#menu-tools button:disabled {
+  opacity: 0.65;
+}
+#compare {
+  background: #fff8ea;
+  padding: 5px 12px;
+  border-radius: 18px;
+}
+#plan-shelf {
+  background: #fff5e7;
+  padding: clamp(16px, 3vw, 42px);
+  border-top: 1px solid var(--line);
+}
+#plan-shelf p {
+  font-size: 13px;
+  margin: 8px 0 18px;
+}
+.variants {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 255px), 1fr));
+  gap: 14px;
+}
+.variants article {
+  display: flex;
+  flex-direction: column;
+  background: #ffdfdd;
+  padding: 18px;
+  border-radius: 18px;
+  min-width: 0;
+  gap: 4px;
+  overflow-wrap: anywhere;
+}
+.variants article:nth-child(2) {
+  background: #f5e6d7;
+}
+.variants .menu-line img {
+  width: 40px;
+  height: 40px;
+}
+.variants .menu-line small {
+  display: block;
+}
+.variant-cost {
+  display: grid;
+  margin-top: auto;
+  padding: 15px 0;
+}
+.variant-cost strong {
+  font: 24px var(--display);
+  color: var(--wine);
+}
+.variants .link {
+  font-size: 12px;
+}

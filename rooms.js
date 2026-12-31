@@ -4,6 +4,7 @@ import { db } from './store.js'
 
 db.exec(`
   CREATE TABLE IF NOT EXISTS access(orderId INTEGER PRIMARY KEY,digest TEXT UNIQUE);
+  CREATE TABLE IF NOT EXISTS designs(orderId INTEGER PRIMARY KEY, seq INTEGER NOT NULL, bytes BLOB NOT NULL);
   CREATE TABLE IF NOT EXISTS inspiration(orderId INTEGER PRIMARY KEY, bytes BLOB NOT NULL);
   CREATE TABLE IF NOT EXISTS history(seq INTEGER PRIMARY KEY,orderId INTEGER NOT NULL,
    actor TEXT NOT NULL,kind TEXT NOT NULL,content TEXT NOT NULL,at TEXT NOT NULL);
@@ -38,8 +39,7 @@ export function event(id, actor, kind, text) {
 function transcript(id) {
   return db.prepare('SELECT seq,actor,kind,content,at FROM history WHERE orderId=? ORDER BY seq').all(id)
 }
-export function attach(id, encoded) {
-  if (!encoded) return
+function picture(encoded) {
   requireValue(typeof encoded === 'string' && encoded.length <= 1280000, 'Слишком большой файл')
   const bytes = Buffer.from(encoded, 'base64')
   requireValue(
@@ -50,10 +50,23 @@ export function attach(id, encoded) {
       ['VP8 ', 'VP8L', 'VP8X'].includes(bytes.toString('ascii', 12, 16)),
     'Ожидается фотография в формате WebP',
   )
-  db.prepare('INSERT INTO inspiration VALUES(?,?)').run(id, bytes)
+  return bytes
+}
+function readDesign(id, seq) {
+  const row = db.prepare('SELECT bytes FROM designs WHERE orderId=? AND seq=?').get(id, seq)
+  requireValue(row, 'Оформление изменилось. Обновите заказ.', 409)
+  return Buffer.from(row.bytes).toString('base64')
+}
+export function guestDesign(b) {
+  const o = guestRoom({ key: b.key, action: 'view' })
+  requireValue(o.quote?.design && o.quote.seq === b.seq, 'Оформление изменилось. Обновите заказ.', 409)
+  return { image: readDesign(o.id, b.seq) }
+}
+function clearDesign(id) {
+  db.prepare('DELETE FROM designs WHERE orderId=?').run(id)
 }
 export function createRoom(id, b) {
-  attach(id, b.reference)
+  if (b.reference) db.prepare('INSERT INTO inspiration VALUES(?,?)').run(id, picture(b.reference))
   event(id, 'system', 'status', 'Заявка получена на ' + date(b.day))
   return issue(id)
 }
@@ -78,6 +91,7 @@ export function validateUpdate(row, data, b) {
       b.status === 'Отменён' ||
       (data.quote.state === 'waiting' && b.status !== row.status))
   ) {
+    clearDesign(row.id)
     data.quote = null
     changes.push('Предыдущая смета отозвана')
   }
@@ -118,13 +132,14 @@ function proposal(o, b) {
     'Итог должен покрывать внесённую и запрошенную предоплату',
   )
   requireValue(o.delivery || !delivery, 'Для самовывоза доставка должна быть нулевой')
+  const image = b.design ? picture(b.design) : null
   const note = message(b.text, true)
   const seq = event(
     o.id,
     'baker',
     'quote',
     [
-      'Смета на ' + date(o.day) + ' · ' + rub(total),
+      (image ? 'Смета с эскизом на ' : 'Смета на ') + date(o.day) + ' · ' + rub(total),
       'Изделия ' + rub(base) + ', декор ' + rub(decor) + ', доставка ' + rub(delivery),
       deposit ? 'Предоплата ' + rub(deposit) : '',
       note,
@@ -132,7 +147,9 @@ function proposal(o, b) {
       .filter(Boolean)
       .join('\n'),
   )
-  o.quote = { seq, base, decor, delivery, deposit, total, note, state: 'waiting' }
+  clearDesign(o.id)
+  if (image) db.prepare('INSERT INTO designs VALUES(?,?,?)').run(o.id, seq, image)
+  o.quote = { seq, base, decor, delivery, deposit, total, note, design: !!image, state: 'waiting' }
   o.needsReply = false
   o.version = (o.version || 0) + 1
 }
@@ -152,6 +169,7 @@ export function bakeRoom(b) {
     return {
       events: transcript(o.id),
       linked: !!db.prepare('SELECT 1 FROM access WHERE orderId=?').get(o.id),
+      design: o.quote?.design ? readDesign(o.id, o.quote.seq) : null,
       reference: im ? Buffer.from(im.bytes).toString('base64') : null,
       version: o.version || 0,
     }
@@ -190,10 +208,20 @@ export function guestRoom(b) {
           'Дата получения прошла. Напишите Анне для переноса.',
           409,
         )
+        requireValue(
+          !o.quote.design || b.acceptDesign === true,
+          'Ознакомьтесь с эскизом и подтвердите его вместе со сметой',
+          409,
+        )
         o.quote.state = 'accepted'
         o.total = o.quote.total
         o.status = 'Подтверждён'
-        event(o.id, 'customer', 'approval', 'Смета согласована · ' + rub(o.total))
+        event(
+          o.id,
+          'customer',
+          'approval',
+          (o.quote.design ? 'Смета и эскиз согласованы · ' : 'Смета согласована · ') + rub(o.total),
+        )
         o.needsReply = true
       } else {
         o.quote.state = 'revision'

@@ -352,7 +352,7 @@ function planner() {
   <button type="submit" form="plan" id="plan-add" class="btn full">Добавить в корзину ${icon('right', 18)}</button>
   <div id="menu-tools"><button type="button" class="link" id="save-plan">Сохранить вариант</button>
 <button type="button" class="link" id="compare" aria-controls="plan-shelf" hidden></button>
-<button type="button" class="link" id="share-plan">${icon('share',16)} Ссылка на меню</button>
+<button type="button" class="link" id="share-plan">${icon('share', 16)} Ссылка на меню</button>
 <button class="link" type="button" id="menu-copy">Скопировать меню</button></div>
 <small>По ссылке видны только блюда, повод и число гостей.</small><textarea aria-label="Меню" readonly id="menu-text" hidden></textarea>
   <button id="enquire" type="button" class="link">Обсудить с Анной</button></div></div><section id="plan-shelf" hidden></section>`,
@@ -395,7 +395,7 @@ function planner() {
     }
   }
   function update() {
-    $('#plan-notice').textContent=''
+    $('#plan-notice').textContent = ''
     $('#menu-copy').textContent = 'Скопировать меню'
     $('#menu-copy').disabled = true
     $('#menu-text').hidden = true
@@ -499,10 +499,16 @@ function planner() {
           f.snack.value = best.snack?.id || ''
           update()
         }
-      if(!possible && date && earliest) {
-        const alt=days.find(d=>d.day>=date && d.free>=need)||earliest
-        $('.capacity').insertAdjacentHTML('beforeend', ` <button class="link" type="button" id="use-free-day">Выбрать ${dateText(alt.day,true)}</button>`)
-        $('#use-free-day').onclick=()=>{f.occasionDate.value=alt.day;update()}
+      if (!possible && date && earliest) {
+        const alt = days.find((d) => d.day >= date && d.free >= need) || earliest
+        $('.capacity').insertAdjacentHTML(
+          'beforeend',
+          ` <button class="link" type="button" id="use-free-day">Выбрать ${dateText(alt.day, true)}</button>`,
+        )
+        $('#use-free-day').onclick = () => {
+          f.occasionDate.value = alt.day
+          update()
+        }
       }
       $('#plan-add').disabled = !possible
     } catch (error) {
@@ -548,7 +554,7 @@ function planner() {
     checkout(true)
   }
   update()
-  redrawPlans=menuPlans(form,{cake:cakes,snack:snacks,loaf:loaves,dessert:desserts},days,update)
+  redrawPlans = menuPlans(form, { cake: cakes, snack: snacks, loaf: loaves, dessert: desserts }, days, update)
 }
 
 function basket(msg = '') {

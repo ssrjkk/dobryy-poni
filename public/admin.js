@@ -1,3 +1,4 @@
+import { tasksFor } from './tasks.js'
 import { operations, services } from './services.js'
 import { kitchen, costFields } from './kitchen.js'
 import { manageRoom } from './manage-room.js'
@@ -19,7 +20,7 @@ const tabs = [
 ]
 const statuses = ['Новый', 'Подтверждён', 'Готовится', 'Готов', 'Выдан', 'Отменён']
 const options = (list, v) => list.map((s) => `<option ${v === s ? 'selected' : ''}>${h(s)}</option>`).join('')
-let page = location.hash === '#accounting' ? 7 : 0,
+let page = location.hash === '#accounting' ? 7 : location.hash === '#services' ? 8 : 0,
   orders = [],
   settings = {},
   book = { ingredients: [], recipes: [] },
@@ -74,7 +75,11 @@ async function load() {
       (x) =>
         (x.onclick = () => {
           page = +x.dataset.tab
-          history.replaceState(null, '', location.pathname + (page === 7 ? '#accounting' : ''))
+          history.replaceState(
+            null,
+            '',
+            location.pathname + (page === 7 ? '#accounting' : page === 8 ? '#services' : ''),
+          )
           paint()
         }),
     )
@@ -203,6 +208,63 @@ function dailySheet() {
   }
 }
 
+let actionFilter = 'all',
+  expanded = false
+function drawTasks() {
+  const allTasks = tasksFor(orders, days[0].day, days[1].day)
+  if (!allTasks.length) return
+  const host = $('#priorities')
+  const groups = { all: 'Все', chat: 'Переписка', money: 'Оплата', shipping: 'Доставка', schedule: 'Сроки' }
+  const counts = Object.fromEntries(
+    Object.keys(groups).map((k) => [k, allTasks.filter((t) => k === 'all' || t.type === k).length]),
+  )
+  if (!counts[actionFilter]) actionFilter = 'all'
+  const tasks = allTasks.filter((t) => actionFilter === 'all' || t.type === actionFilter)
+  host.innerHTML = `<div class="box priorities"><div class="spread"><h3>Требуют внимания</h3><button class="link" id="to-services">Сводка в мессенджер ${icon('right', 15)}</button></div>
+ <div class="subtabs">${Object.entries(groups)
+   .filter(([k]) => counts[k])
+   .map(
+     ([k, label]) =>
+       `<button data-group="${k}" aria-pressed="${k === actionFilter}">${label} · ${counts[k]}</button>`,
+   )
+   .join('')}</div>
+ ${tasks
+   .slice(0, expanded ? undefined : 3)
+   .map(
+     (t, index) =>
+       `<button class="priority" data-task="${index}"><span>№${t.id} · ${t.day === days[0].day ? 'Сегодня' : t.day === days[1].day ? 'Завтра' : dateText(t.day)} ${h(t.time)}</span><b>${t.title}</b><strong>${t.amount ? money(t.amount) : ''}</strong>${icon('right', 17)}</button>`,
+   )
+   .join('')}
+ ${tasks.length > 3 ? `<button class="link" id="more-tasks">${expanded ? 'Свернуть' : 'Показать все · ' + tasks.length}</button>` : ''}</div>`
+  $('#to-services').onclick = () => $('[data-tab="8"]').click()
+  all('[data-group]').forEach(
+    (button) =>
+      (button.onclick = () => {
+        actionFilter = button.dataset.group
+        expanded = false
+        drawTasks()
+      }),
+  )
+  if ($('#more-tasks'))
+    $('#more-tasks').onclick = () => {
+      expanded = !expanded
+      drawTasks()
+    }
+  all('[data-task]').forEach(
+    (button) =>
+      (button.onclick = () => {
+        const task = tasks[+button.dataset.task]
+        if (task.where === 'operations')
+          operations(
+            orders.find((o) => o.id === task.id),
+            load,
+            order,
+          )
+        else order(task.id, task.where === 'room')
+      }),
+  )
+}
+
 function inbox() {
   const active = orders.filter(pending)
   view.innerHTML = `<div class="heading"><h2>Заказы</h2><div class="row"><button class="link" id="refresh">Обновить</button><button class="btn" id="manual">${icon('plus', 18)} Добавить заказ</button></div></div>
@@ -213,7 +275,8 @@ function inbox() {
   ]
     .map(([k, n]) => `<div class="box">${k}<strong>${n}</strong></div>`)
     .join('')}</div>
-  ${schedule()}<div class="filter"><input type="search" placeholder="Имя, номер заказа или телефон" id="find"><select id="state">${options(['Все статусы', ...statuses, 'Ответы клиентов', 'Ждут согласования'])}</select></div><div id="results"></div>`
+  <div id="priorities"></div>${schedule()}<div class="filter"><input type="search" placeholder="Имя, номер заказа или телефон" id="find"><select id="state">${options(['Все статусы', ...statuses, 'Ответы клиентов', 'Ждут согласования'])}</select></div><div id="results"></div>`
+  drawTasks()
   $('#manual').onclick = () => addManual(days[0].day)
   $('#refresh').onclick = load
   function results() {
@@ -285,25 +348,50 @@ function order(id, openRoom = false) {
     )
     if (!changed || confirm('Продолжить без сохранения изменений?')) action(o, load, order)
   }
-  if($('#consume'))$('#consume').onclick=()=>navigate(async()=>{
-    const undo=!!o.consumption
-    if(!confirm(undo?'Вернуть на склад все списанные ингредиенты? Делайте это только при ошибочном списании.':'Списать ингредиенты со склада по заказу №'+id+' и зафиксировать себестоимость?'))return
-    const btn=$('#consume')
-    btn.disabled=true
-    try{
-     await api('kitchen',{action:undo?'undo':'consume',version:book.version,id,orderVersion:o.version||0})
-     await load()
-     if(modal.open && $('#consume')===btn){
-       order(id)
-       $('details',modal).open=true
-     }
-     toast(undo?'Ингредиенты возвращены':'Расход сохранён')
-    } catch(e){toast(e.message);btn.disabled=false}
-  })
+  if ($('#consume'))
+    $('#consume').onclick = () =>
+      navigate(async () => {
+        const undo = !!o.consumption
+        if (
+          !confirm(
+            undo
+              ? 'Вернуть на склад все списанные ингредиенты? Делайте это только при ошибочном списании.'
+              : 'Списать ингредиенты со склада по заказу №' + id + ' и зафиксировать себестоимость?',
+          )
+        )
+          return
+        const btn = $('#consume')
+        btn.disabled = true
+        try {
+          await api('kitchen', {
+            action: undo ? 'undo' : 'consume',
+            version: book.version,
+            id,
+            orderVersion: o.version || 0,
+          })
+          await load()
+          if (modal.open && $('#consume') === btn) {
+            order(id)
+            $('details', modal).open = true
+          }
+          toast(undo ? 'Ингредиенты возвращены' : 'Расход сохранён')
+        } catch (e) {
+          toast(e.message)
+          btn.disabled = false
+        }
+      })
   $('#open-room').onclick = () => navigate(manageRoom)
   $('#open-ops').onclick = () => navigate(operations)
   bind($('form', modal), (b) => {
-    if(b.status==='Отменён' && o.status!=='Отменён' && o.consumption && !confirm('Заказ отменится, списание продуктов сохранится. Если списали по ошибке, верните продукты отдельно. Продолжить?'))return
+    if (
+      b.status === 'Отменён' &&
+      o.status !== 'Отменён' &&
+      o.consumption &&
+      !confirm(
+        'Заказ отменится, списание продуктов сохранится. Если списали по ошибке, верните продукты отдельно. Продолжить?',
+      )
+    )
+      return
     return save('status', {
       ...b,
       id,

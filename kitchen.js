@@ -1,6 +1,6 @@
 // Только внутренний кабинет. Редактирование проходит в общей транзакции SQLite.
 import { db, catalog, config } from './store.js'
-import {recipeCost,requirements,round} from './public/costs.js'
+import { recipeCost, requirements, round } from './public/costs.js'
 db.exec(`CREATE TABLE IF NOT EXISTS movements(
  seq INTEGER PRIMARY KEY, at TEXT NOT NULL, reason TEXT NOT NULL, orderId INTEGER,
  ingredient INTEGER NOT NULL, name TEXT NOT NULL, unit TEXT NOT NULL, delta REAL NOT NULL, balance REAL NOT NULL);
@@ -24,8 +24,12 @@ export function statusCosts(b, data) {
   if (b.actualCost !== undefined)
     data.actualCost = b.actualCost === null ? null : amount(b.actualCost, 0, 1e9)
   if (data.custom && b.production !== undefined) {
-    if(data.consumption){
-      verify(b.production?.recipe===data.production?.recipe && b.production?.amount===data.production?.amount,'Сначала отмените списание по старой рецептуре',409)
+    if (data.consumption) {
+      verify(
+        b.production?.recipe === data.production?.recipe && b.production?.amount === data.production?.amount,
+        'Сначала отмените списание по старой рецептуре',
+        409,
+      )
       return
     }
     if (!b.production) {
@@ -41,46 +45,64 @@ export function statusCosts(b, data) {
   }
 }
 export function movements(before) {
- verify(before===undefined || Number.isSafeInteger(before))
- return db.prepare('SELECT * FROM movements WHERE seq<? ORDER BY seq DESC LIMIT 80').all(before??Number.MAX_SAFE_INTEGER)
+  verify(before === undefined || Number.isSafeInteger(before))
+  return db
+    .prepare('SELECT * FROM movements WHERE seq<? ORDER BY seq DESC LIMIT 80')
+    .all(before ?? Number.MAX_SAFE_INTEGER)
 }
-function log(i,delta,reason,orderId=null){
- db.prepare('INSERT INTO movements(at,reason,orderId,ingredient,name,unit,delta,balance) VALUES(?,?,?,?,?,?,?,?)')
- .run(new Date().toISOString(),reason,orderId,i.id,i.name,i.unit,round(delta),i.stock)
+function log(i, delta, reason, orderId = null) {
+  db.prepare(
+    'INSERT INTO movements(at,reason,orderId,ingredient,name,unit,delta,balance) VALUES(?,?,?,?,?,?,?,?)',
+  ).run(new Date().toISOString(), reason, orderId, i.id, i.name, i.unit, round(delta), i.stock)
 }
-function inUse(id){
- return !!db.prepare("SELECT 1 FROM orders o, json_each(o.json, '$.consumption.lines') line WHERE json_extract(line.value,'$.id')=? LIMIT 1").get(id)
+function inUse(id) {
+  return !!db
+    .prepare(
+      "SELECT 1 FROM orders o, json_each(o.json, '$.consumption.lines') line WHERE json_extract(line.value,'$.id')=? LIMIT 1",
+    )
+    .get(id)
 }
-function consume(b,current){
- verify(Number.isSafeInteger(b.id))
- const row=db.prepare('SELECT * FROM orders WHERE id=?').get(b.id)
- verify(row,'Заказ не найден',404)
- const o=JSON.parse(row.json)
- verify(b.orderVersion===(o.version||0),'Заказ изменился. Обновите список.',409)
- const undo=b.action==='undo'
- verify(!!o.consumption===undo,'Списание уже изменилось',409)
- let receipt=o.consumption
- if(!undo){
-   verify(!!o.demo===config().demo,'Режим заказа отличается от текущего',409)
-   verify(['Подтверждён','Готовится','Готов','Выдан'].includes(row.status)&&(!o.quote||o.quote.state==='accepted'),'Сначала согласуйте заказ',409)
-   const {list,missing}=requirements([{...o,id:row.id,status:'Готовится'}],current)
-   verify(!missing.length && list.length,'Укажите рецептуру для каждого изделия')
-   verify(list.every(i=>i.need>0),'Слишком малая норма. Проверьте единицы измерения.')
-   const shortage=list.find(i=>i.deficit)
-   verify(!shortage,'Недостаточно продукта «'+shortage?.name+'». Сначала внесите закупку.',409)
-   receipt={cost:amount(recipeCost(o,current),0,1e9), at:new Date().toISOString(),
-      lines:list.map(({id,unit,name,need})=>({id,unit,name,need}))}
- }
- for(const line of receipt.lines){
-    const i=current.ingredients.find(i=>i.id===line.id)
-    verify(i && i.unit===line.unit,'Изменился ингредиент',409)
-    const delta=undo?line.need:-line.need
-    i.stock=amount(round(i.stock+delta),0,1e8)
-    log(i,delta,undo?'Отмена списания':'Списание',row.id)
- }
- o.consumption=undo?null:receipt
- o.version=(o.version||0)+1
- db.prepare('UPDATE orders SET json=? WHERE id=?').run(JSON.stringify(o),row.id)
+function consume(b, current) {
+  verify(Number.isSafeInteger(b.id))
+  const row = db.prepare('SELECT * FROM orders WHERE id=?').get(b.id)
+  verify(row, 'Заказ не найден', 404)
+  const o = JSON.parse(row.json)
+  verify(b.orderVersion === (o.version || 0), 'Заказ изменился. Обновите список.', 409)
+  const undo = b.action === 'undo'
+  verify(!!o.consumption === undo, 'Списание уже изменилось', 409)
+  let receipt = o.consumption
+  if (!undo) {
+    verify(!!o.demo === config().demo, 'Режим заказа отличается от текущего', 409)
+    verify(
+      ['Подтверждён', 'Готовится', 'Готов', 'Выдан'].includes(row.status) &&
+        (!o.quote || o.quote.state === 'accepted'),
+      'Сначала согласуйте заказ',
+      409,
+    )
+    const { list, missing } = requirements([{ ...o, id: row.id, status: 'Готовится' }], current)
+    verify(!missing.length && list.length, 'Укажите рецептуру для каждого изделия')
+    verify(
+      list.every((i) => i.need > 0),
+      'Слишком малая норма. Проверьте единицы измерения.',
+    )
+    const shortage = list.find((i) => i.deficit)
+    verify(!shortage, 'Недостаточно продукта «' + shortage?.name + '». Сначала внесите закупку.', 409)
+    receipt = {
+      cost: amount(recipeCost(o, current), 0, 1e9),
+      at: new Date().toISOString(),
+      lines: list.map(({ id, unit, name, need }) => ({ id, unit, name, need })),
+    }
+  }
+  for (const line of receipt.lines) {
+    const i = current.ingredients.find((i) => i.id === line.id)
+    verify(i && i.unit === line.unit, 'Изменился ингредиент', 409)
+    const delta = undo ? line.need : -line.need
+    i.stock = amount(round(i.stock + delta), 0, 1e8)
+    log(i, delta, undo ? 'Отмена списания' : 'Списание', row.id)
+  }
+  o.consumption = undo ? null : receipt
+  o.version = (o.version || 0) + 1
+  db.prepare('UPDATE orders SET json=? WHERE id=?').run(JSON.stringify(o), row.id)
 }
 export function editKitchen(b) {
   const { version, ...current } = book()
@@ -100,9 +122,12 @@ export function editKitchen(b) {
       !ingredients.some((i) => i.id !== b.id && i.name.toLowerCase() === name.toLowerCase()),
       'Такой продукт уже есть в списке',
     )
-    const original=ingredients.find(i=>i.id===b.id)
+    const original = ingredients.find((i) => i.id === b.id)
     if (b.id && (inUse(b.id) || recipes.some((r) => r.lines.some((i) => i.id === b.id))))
-      verify(ingredients.find((i) => i.id === b.id)?.unit === b.unit, 'Единица используется в рецептуре или списании')
+      verify(
+        ingredients.find((i) => i.id === b.id)?.unit === b.unit,
+        'Единица используется в рецептуре или списании',
+      )
     put(ingredients, b.id, {
       name,
       unit: b.unit,
@@ -110,11 +135,11 @@ export function editKitchen(b) {
       price: amount(b.price),
       stock: amount(b.stock, 0, 1e8),
     })
-    const changed=b.id ? ingredients.find(i=>i.id===b.id) : ingredients.at(-1)
-    if(!original||original.unit!==changed.unit)log(changed,changed.stock,'Начальный остаток')
-    else if(changed.stock!==original.stock)log(changed,changed.stock-original.stock,'Корректировка')
-  } else if (b.action === 'consume' || b.action==='undo') {
-    consume(b,current)
+    const changed = b.id ? ingredients.find((i) => i.id === b.id) : ingredients.at(-1)
+    if (!original || original.unit !== changed.unit) log(changed, changed.stock, 'Начальный остаток')
+    else if (changed.stock !== original.stock) log(changed, changed.stock - original.stock, 'Корректировка')
+  } else if (b.action === 'consume' || b.action === 'undo') {
+    consume(b, current)
   } else if (b.action === 'recipe') {
     const p = catalog().find((p) => p.id === b.product)
     verify(
@@ -149,13 +174,13 @@ export function editKitchen(b) {
     const i = ingredients.find((i) => i.id === b.id)
     verify(i && Number.isSafeInteger(b.count) && b.count > 0)
     i.stock = amount(Math.round((i.stock + i.pack * b.count) * 100) / 100, 0, 1e8)
-    log(i,i.pack*b.count,'Закупка')
+    log(i, i.pack * b.count, 'Закупка')
   } else if (b.action === 'removeIngredient') {
-    verify(!inUse(b.id),'Этот продукт связан со списанием',409)
-    const removed=ingredients.find(i=>i.id===b.id)
+    verify(!inUse(b.id), 'Этот продукт связан со списанием', 409)
+    const removed = ingredients.find((i) => i.id === b.id)
     verify(removed)
     verify(!recipes.some((r) => r.lines.some((i) => i.id === b.id)), 'Продукт используется в рецептуре')
-    if(removed.stock)log({...removed,stock:0},-removed.stock,'Удаление')
+    if (removed.stock) log({ ...removed, stock: 0 }, -removed.stock, 'Удаление')
     current.ingredients = ingredients.filter((i) => i.id !== b.id)
   } else if (b.action === 'removeRecipe') {
     verify(

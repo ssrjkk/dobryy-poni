@@ -60,8 +60,11 @@ export function on(channel) {
 export function notify(id, label = 'Новая заявка') {
   const o = getOrder(id)
   const body = label + ' №' + id + '. Откройте раздел «Заказы» в панели пекарни.'
+  queue(id, body, demo(o))
+}
+export function queue(id, body, test) {
   for (const channel of ['Telegram', 'MAX']) {
-    const status = demo(o) ? 'demo' : on(channel) ? 'queued' : 'disabled'
+    const status = test ? 'demo' : on(channel) ? 'queued' : 'disabled'
     db.prepare('INSERT INTO outbox(orderId,channel,body,status,next,created) VALUES(?,?,?,?,?,?)').run(
       id,
       channel,
@@ -81,7 +84,7 @@ export function retry(id) {
   verify(Number.isSafeInteger(id) && !config().demo)
   const msg = db.prepare("SELECT * FROM outbox WHERE id=? AND status IN ('disabled','failed')").get(id)
   verify(
-    msg && on(msg.channel) && !demo(getOrder(msg.orderId)),
+    msg && on(msg.channel) && (msg.orderId == null || !demo(getOrder(msg.orderId))),
     'Канал отключён или сообщение уже отправлено.',
     409,
   )
@@ -96,7 +99,7 @@ export async function deliver() {
       .prepare("SELECT * FROM outbox WHERE status='queued' AND next<=? ORDER BY id LIMIT 10")
       .all(Date.now())
     for (const m of messages) {
-      if (!on(m.channel) || demo(getOrder(m.orderId))) {
+      if (!on(m.channel) || (m.orderId != null && demo(getOrder(m.orderId)))) {
         db.prepare("UPDATE outbox SET status='disabled' WHERE id=?").run(m.id)
         continue
       }

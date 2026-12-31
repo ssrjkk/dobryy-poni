@@ -1,3 +1,4 @@
+import { webp } from './reference.js'
 import { $, h, api, show, toast, money } from './ui.js'
 import { timeline, quoteState, breakdown, copyLink } from './room-ui.js'
 export async function manageRoom(o, load, back) {
@@ -20,7 +21,7 @@ export async function manageRoom(o, load, back) {
     <div class="stack" id="access"><small>Передайте ссылку только заказчику. Она открывает переписку и позволяет согласовать смету. Новая ссылка сразу отключит предыдущую.</small>
     <div class="row"><button class="link" id="rotate">${data.linked ? 'Заменить ссылку' : 'Создать ссылку'}</button>
     ${data.linked ? '<button class="link" id="disable">Отозвать</button>' : ''}</div></div></details>
-   ${q ? `<div class="stack"><b>Смета · ${quoteState[q.state]}</b>${breakdown(q, o.paid)}</div>` : ''}
+   ${q ? `<div class="stack"><b>Смета · ${quoteState[q.state]}</b>${breakdown(q, o.paid)}${data.design ? `<b>Эскиз к смете</b><img class="photo" alt="Эскиз к текущей смете" src="data:image/webp;base64,${data.design}">` : ''}</div>` : ''}
    ${
      ['Новый', 'Подтверждён'].includes(o.status)
        ? `<details id="quotation"><summary>${q ? 'Пересчитать смету' : 'Подготовить смету'}</summary>
@@ -28,7 +29,11 @@ export async function manageRoom(o, load, back) {
    <div class="pair">${input('Изделия, ₽', 'base', q?.base ?? o.total)}${input('Оформление, ₽', 'decor', q?.decor ?? 0)}</div>
    <div class="pair">${o.delivery ? input('Доставка, ₽', 'delivery', q?.delivery ?? 0) : '<input name="delivery" type="hidden" value="0">'}${input('Предоплата, ₽', 'deposit', q?.deposit ?? o.paid)}</div>
    <label>Условия для заказчика<textarea maxlength="800" name="text" placeholder="Оформление, время, что входит в сумму">${h(q?.note)}</textarea></label>
-   <small>Смета появится на личной странице. После согласования клиентом сумма и статус заказа обновятся. Получение денег отметьте вручную.</small>
+   <label>Эскиз оформления · по желанию<input type="file" accept="image/jpeg,image/png,image/webp" id="design-file"></label>
+   <small>Один снимок без личных данных до 15 МБ. Видно по личной ссылке. При новой смете заказчик заново согласует оформление и цену.</small>
+   <img class="photo" id="preview-design" alt="Эскиз для отправки" hidden>
+   <button class="link" id="clear-design" type="button" hidden>Убрать эскиз из предложения</button>
+   <small>Смета появится на личной странице. Предыдущая версия станет недействительной. Онлайн-оплата учитывается автоматически.</small>
    <button class="btn" id="offer"></button></form></details>`
        : ''
    }
@@ -83,6 +88,36 @@ export async function manageRoom(o, load, back) {
     }
     const quote = $('#send-quote')
     if (quote) {
+      let design = data.design,
+        converting = false
+      const file = $('#design-file'),
+        preview = $('#preview-design'),
+        clear = $('#clear-design')
+      function display() {
+        clear.hidden = preview.hidden = !design
+        if (design) preview.src = 'data:image/webp;base64,' + design
+        else preview.removeAttribute('src')
+      }
+      display()
+      clear.onclick = () => {
+        design = null
+        file.value = ''
+        display()
+      }
+      file.onchange = async () => {
+        if (!file.files[0]) return
+        const button = $('#offer')
+        file.disabled = button.disabled = clear.disabled = converting = true
+        try {
+          design = await webp(file.files[0])
+          display()
+        } catch {
+          file.value = ''
+          toast('Не удалось добавить эскиз. Выберите JPG, PNG или WebP до 15 МБ.')
+        } finally {
+          file.disabled = button.disabled = clear.disabled = converting = false
+        }
+      }
       function amounts() {
         const out = {}
         for (const k of ['base', 'decor', 'delivery', 'deposit']) out[k] = Number(quote.elements[k].value)
@@ -95,7 +130,8 @@ export async function manageRoom(o, load, back) {
       quote.oninput()
       quote.onsubmit = (e) => {
         e.preventDefault()
-        act('quote', { ...amounts(), version: data.version, text: quote.elements.text.value })
+        if (converting) return
+        act('quote', { ...amounts(), design, version: data.version, text: quote.elements.text.value })
       }
     }
     if ($('#reply'))

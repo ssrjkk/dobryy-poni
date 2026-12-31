@@ -580,8 +580,111 @@ dialog details[open] summary {
     font-size: 14px;
   }
 }
-.receipt {background:#ffe6df;border-radius:18px; padding:16px; font-size:14px;overflow-wrap:anywhere}
-.receipt.stack {gap:8px}
-.journal-line{display:flex;gap:8px 24px;justify-content:space-between;align-items:center;flex-wrap:wrap;overflow-wrap:anywhere}
-.journal-line small,.journal-line .link {display:block}
-.journal-line:nth-child(2n){background:#fff4e9}
+.receipt {
+  background: #ffe6df;
+  border-radius: 18px;
+  padding: 16px;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+.receipt.stack {
+  gap: 8px;
+}
+.journal-line {
+  display: flex;
+  gap: 8px 24px;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  overflow-wrap: anywhere;
+}
+.journal-line small,
+.journal-line .link {
+  display: block;
+}
+.journal-line:nth-child(2n) {
+  background: #fff4e9;
+}
+.priorities {
+  margin-bottom: 18px;
+  background: linear-gradient(112deg, #ffdad8, #fff4e6);
+}
+.priorities h3 {
+  color: var(--wine);
+}
+.priorities .spread {
+  flex-wrap: wrap;
+}
+.priority {
+  display: grid;
+  grid-template-columns: minmax(145px, 1fr) 2fr minmax(90px, auto) auto;
+  gap: 8px 16px;
+  align-items: center;
+  width: 100%;
+  border-top: 1px solid #edc6bd;
+  text-align: left;
+  padding-block: 12px;
+  font-size: 15px;
+}
+.priority span {
+  font-size: 13px;
+}
+.priority strong {
+  text-align: right;
+}
+.priority:hover,
+.priority strong,
+.priority svg {
+  color: var(--wine);
+}
+#to-services {
+  font-size: 13px;
+  display: flex;
+  gap: 4px;
+  align-items: center;
+}
+#more-tasks {
+  margin-top: 12px;
+}
+.message-preview {
+  background: #ffebe6;
+  border-radius: 18px 18px 18px 2px;
+  padding: 16px 22px;
+  align-self: start;
+}
+.message-preview p,
+.notification-body {
+  white-space: pre-line;
+}
+.digest-settings {
+  align-items: start;
+}
+@media (max-width: 650px) {
+  .priority {
+    grid-template-columns: 1fr auto auto;
+    gap: 4px;
+    font-size: 14px;
+  }
+  .priority span {
+    grid-column: 1/-1;
+  }
+  .priorities h3 {
+    font-size: 24px;
+  }
+  .priorities .subtabs {
+    display: flex;
+    flex-wrap: wrap;
+  }
+}
+#services,
+#services .stack {
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
+}
+#services .spread {
+  flex-wrap: wrap;
+}
+#services h3,
+#services small {
+  overflow-wrap: anywhere;
+}

@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { spawn } from 'node:child_process'
-import { mkdtempSync, rmSync, mkdirSync } from 'node:fs'
+import { mkdtempSync, rmSync, mkdirSync, readFileSync } from 'node:fs'
 import { once } from 'node:events'
 import { randomUUID } from 'node:crypto'
 
@@ -73,16 +73,23 @@ test('Личные ссылки, смета и разграничение дос
     text: 'Торт к 15 часам',
   }
   await request('manage-room', { ...quote, deposit: 5900 }, 400)
-  await request('manage-room', quote)
+  const design = readFileSync('public/images/runner.webp').toString('base64')
+  await request('manage-room', { ...quote, design: 'invalid' }, 400)
+  await request('manage-room', { ...quote, design })
   const guest = async (fields = {}, status = 200) =>
     request('room', { action: 'view', key, ...fields }, status)
   const r = await guest()
   for (const field of ['name', 'address', 'phone', 'memo', 'note', 'actualCost', 'production', 'nonce'])
     assert.equal(field in r, false)
+  assert.equal(r.quote.design, true)
+  assert.equal((await request('design', { key, seq: r.quote.seq })).image, design)
+  await request('design', { key: 'invalid', seq: r.quote.seq }, 404)
+  await guest({ action: 'accept', seq: r.quote.seq }, 409)
   await guest({ key: 'invalid' }, 404)
   await guest({ action: 'revise', seq: r.quote.seq, text: 'Изменить цвет' })
   await guest({ action: 'accept', seq: r.quote.seq }, 409)
   await request('manage-room', { ...quote, version: 2, decor: 500 })
+  await request('design', { key, seq: r.quote.seq }, 409)
   const next = await guest()
   await guest({ action: 'accept', seq: r.quote.seq }, 409)
   const result = await guest({ action: 'accept', seq: next.quote.seq })
