@@ -1,4 +1,4 @@
-import { samples, cakePhoto, dateStrip, orderSlip, postcard } from './atelier.js'
+import { fitWordmark, samples, cakePhoto, dateStrip, orderSlip, postcard } from './atelier.js'
 import { sendOrder, waiting, recoverOrder, clearPending, secret } from './submission.js'
 import { preparePhoto, photoData, picker, resetPhoto, remember, links } from './reference.js'
 import { menuPlans } from './menu-plans.js'
@@ -275,7 +275,7 @@ function tasting() {
   holder.disabled = slices.length === 1
   $('#tastes').innerHTML = slices
     .map(
-      (s, i) => `<button type="button" data-taste="${i}"><span class="hand">0${i + 1}</span>
+      (s, i) => `<button type="button" data-taste="${i}"><span class="caption">0${i + 1}</span>
     <span>${h(s.filling)}</span><i aria-hidden="true">${icon('right', 18)}</i>
     <small>${h(s.note)}</small></button>`,
     )
@@ -317,7 +317,7 @@ function entrance() {
     { rootMargin: '0px 0px -3% 0px' },
   )
   all(
-    '.cat-head,.table-prompt,.taste-display,.album-panel,.story-pic,.story .hand,.steps article,.footer-runner',
+    '.cat-head,.table-prompt,.taste-display,.album-panel,.story-pic,.story .caption,.steps article,.footer-runner',
   ).forEach((el) => observer.observe(el))
 }
 
@@ -353,7 +353,7 @@ function planner() {
   <small>По порции торта или десерта на каждого. Наборы округляем вверх.</small>
   </form>
   <button class="mobile-estimate" type="button" id="see-estimate"></button><div class="bill"><img src="/images/runner.webp" width="100" alt="">
-  <div class="hand">К вашему столу</div>
+  <div class="caption">К вашему столу</div>
   <div id="estimate" aria-live="polite"></div>
   <button type="submit" form="plan" id="plan-add" class="btn full">Добавить в корзину ${icon('right', 18)}</button>
   <div id="menu-tools"><button type="button" class="link" id="save-plan">Сохранить вариант</button>
@@ -896,6 +896,7 @@ document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape') closeNav()
 })
 async function init() {
+  fitWordmark()
   const data = await api('shop')
   ;({ products, settings, days } = data)
   links()
@@ -931,12 +932,6 @@ async function init() {
     $('#bread').alt = 'Анна'
   }
   tasting()
-  if (settings.brand !== 'Добрый пони') {
-    $('.sign').hidden = true
-    $('.text-sign').hidden = false
-    const scale = Math.min(1, 13 / settings.brand.length)
-    $('.text-sign').style.setProperty('--brand-fit', scale)
-  }
   const quotes = settings.reviews.filter((r) => r.text)
   $('#reviews').hidden = $('nav a[href="#reviews"]').hidden = !quotes.length
   $('.source').textContent = settings.rating

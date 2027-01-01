@@ -1,31 +1,12 @@
 @font-face {
   font-family: Manrope;
-  src: url(/fonts/Manrope.ttf);
+  src: url(/fonts/Manrope.woff2) format('woff2');
   font-weight: 200 800;
   font-display: swap;
 }
 @font-face {
-  font-family: Cormorant;
-  src: url(/fonts/CormorantGaramond.ttf);
-  font-weight: 300 700;
-  font-display: swap;
-}
-@font-face {
-  font-family: Cormorant;
-  src: url(/fonts/CormorantGaramond-Italic.ttf);
-  font-style: italic;
-  font-weight: 300 700;
-  font-display: swap;
-}
-@font-face {
-  font-family: Caveat;
-  src: url(/fonts/Caveat.ttf);
-  font-display: swap;
-}
-@font-face {
   font-family: Yeseva;
-  src: url(/fonts/Yeseva.ttf);
-  font-weight: 400 700;
+  src: url(/fonts/Yeseva.woff2) format('woff2');
   font-display: swap;
 }
 :root {
@@ -36,6 +17,7 @@
   --tint: #fae6de;
   --line: #eacec2;
   --dim: #74645c;
+  font-synthesis: none;
   --display: Yeseva, Georgia, serif;
 }
 * {
@@ -66,7 +48,7 @@ p {
 h1,
 h2,
 h3 {
-  font: 600 clamp(40px, 4.2vw, 72px) / 1.07 var(--display);
+  font: 400 clamp(40px, 4.2vw, 72px) / 1.07 var(--display);
   letter-spacing: -0.04em;
 }
 h3 {
@@ -141,7 +123,7 @@ img {
   gap: 12px;
 }
 .brand {
-  font: 700 clamp(28px, 2.45vw, 42px) / 1 var(--display);
+  font: 400 clamp(28px, 2.45vw, 42px) / 1 var(--display);
   letter-spacing: -0.05em;
   gap: 8px;
   white-space: nowrap;
@@ -410,7 +392,7 @@ dialog p {
     animation-duration: 0.01ms !important;
     animation-delay: 0s !important;
     animation-iteration-count: 1 !important;
-    transition-duration: 0.01ms !important;
+    transition: none !important;
     scroll-behavior: auto !important;
   }
 }

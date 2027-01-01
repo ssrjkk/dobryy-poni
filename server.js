@@ -386,7 +386,7 @@ const types = {
   html: 'text/html; charset=utf-8',
   js: 'text/javascript; charset=utf-8',
   css: 'text/css; charset=utf-8',
-  ttf: 'font/ttf',
+  woff2: 'font/woff2',
   webp: 'image/webp',
   svg: 'image/svg+xml',
 }
@@ -445,7 +445,9 @@ function storefront(query) {
       )
     }
   }
-  return readFileSync('public/index.html', 'utf8').replace('<!-- store-meta -->', () => tags.join('\n'))
+  return readFileSync('public/index.html', 'utf8')
+    .replaceAll('<!-- bakery-name -->', () => html(settings.brand))
+    .replace('<!-- store-meta -->', () => tags.join('\n'))
 }
 async function handle(req, res) {
   res.setHeader('X-Content-Type-Options', 'nosniff')
@@ -470,7 +472,7 @@ async function handle(req, res) {
       ] || url
     check(
       get &&
-        /^\/(images\/|fonts\/)?[a-zA-Z0-9-]+\.(html|css|js|ttf|webp|svg)$/.test(file) &&
+        /^\/(images\/|fonts\/)?[a-zA-Z0-9-]+\.(html|css|js|woff2|webp|svg)$/.test(file) &&
         existsSync('public' + file),
       'Не найдено',
       404,
@@ -479,7 +481,7 @@ async function handle(req, res) {
     if (ext === 'html' && (config().demo || file === '/admin.html' || file === '/order.html'))
       res.setHeader('X-Robots-Tag', 'noindex, nofollow')
     if (file === '/index.html') return send(res, storefront(req.url.split('?')[1]), types.html)
-    if (['webp', 'ttf'].includes(ext)) res.setHeader('Cache-Control', 'public, max-age=86400')
+    if (['webp', 'woff2'].includes(ext)) res.setHeader('Cache-Control', 'public, max-age=86400')
     return send(res, readFileSync('public' + file), types[ext])
   }
   if (get && url === '/api/shop') {

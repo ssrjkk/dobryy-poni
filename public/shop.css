@@ -184,9 +184,14 @@ nav a:hover:after,
 }
 h1 {
   position: absolute;
-  top: 6.42vw;
-  width: 69vw;
-  left: 15.5vw;
+  top: 7.65vw;
+  width: 70vw;
+  left: 15vw;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  font: 400 10.7vw/1 var(--display);
+  letter-spacing: -0.043em;
   pointer-events: none;
   mix-blend-mode: normal;
   text-align: center;
@@ -202,14 +207,11 @@ h1 {
     opacity: 1;
   }
 }
-.sign {
-  width: 100%;
-}
-.text-sign {
-  display: block;
-  font: 700 clamp(46px, 8.5vw, 160px) / 0.95 Caveat;
-  overflow-wrap: anywhere;
-  letter-spacing: -0.055em;
+.wordmark {
+  flex: none;
+  white-space: nowrap;
+  scale: var(--fit, 1);
+  transform-origin: center;
 }
 .sparkles {
   position: absolute;
@@ -239,26 +241,26 @@ h1 {
   animation: shine 3.3s infinite ease-in-out;
 }
 .sparkles i:nth-child(1) {
-  left: 10%;
-  top: 20%;
+  left: 8%;
+  top: 19%;
   transform: rotate(-10deg);
 }
 .sparkles i:nth-child(2) {
-  left: 13%;
-  top: 18%;
+  left: 11%;
+  top: 17%;
   width: 1.3vw;
   animation-delay: -0.7s;
 }
 .sparkles i:nth-child(3) {
   right: 8%;
-  top: 24%;
+  top: 21%;
   width: 3.3vw;
   transform: rotate(11deg);
   animation-delay: -1.6s;
 }
 .sparkles i:nth-child(4) {
-  right: 12%;
-  top: 20%;
+  right: 11.8%;
+  top: 18%;
   width: 1.4vw;
 }
 .sparkles i:nth-child(5) {
@@ -330,9 +332,9 @@ h1 {
 }
 .pick {
   position: absolute;
-  top: 28.2vw;
-  left: 74.8%;
-  width: 21%;
+  top: 30.3vw;
+  left: 73%;
+  width: 22%;
   display: flex;
   align-items: center;
   flex-direction: column;
@@ -344,29 +346,38 @@ h1 {
   display: grid;
   gap: 0.5vw;
   justify-items: center;
-  transform: rotate(6deg);
   max-width: 100%;
 }
 #featured-title {
-  display: block;
-  font: 600 2.68vw/0.98 Caveat;
-  letter-spacing: -0.04em;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  text-wrap: balance;
+  font: 400 2.04vw/1.15 var(--display);
+  letter-spacing: -0.035em;
   overflow-wrap: anywhere;
 }
 #featured-price {
-  font-size: 1.03vw;
-  font-weight: 700;
+  font-size: 1.15vw;
+  font-weight: 750;
+  font-variant-numeric: tabular-nums;
 }
 #pick-label:hover,
 #showpiece:hover + .pick #pick-label {
-  transform: rotate(2deg) scale(1.05);
+  transform: translateY(-3px);
 }
 .curl {
   position: absolute;
-  width: 7.8vw;
-  top: 63%;
-  left: -5.2vw;
+  width: 6.7vw;
+  top: 70%;
+  left: -5vw;
   pointer-events: none;
+}
+body[data-scene='1'] .curl,
+body[data-scene='2'] .curl {
+  width: 4.75vw;
+  left: -1vw;
 }
 .curl path {
   stroke-dasharray: 1;
@@ -418,20 +429,21 @@ h1 {
     gap: 15px;
   }
   h1 {
-    top: 7.7vw;
+    top: max(75px, 8vw);
   }
   #hero {
     height: 62vw;
   }
   #featured-title {
-    font-size: 3vw;
+    font-size: 2.18vw;
   }
   #featured-price {
     font-size: 13px;
   }
   .pick {
-    left: 75%;
-    width: 23%;
+    left: 73.5%;
+    width: 24%;
+    top: 31vw;
   }
   .invitation {
     left: 4%;
@@ -499,9 +511,10 @@ h1 {
     height: calc(299px + 94vw);
   }
   h1 {
-    top: 82px;
-    width: 94%;
-    left: 3%;
+    top: 77px;
+    width: 92%;
+    left: 4%;
+    font-size: 14vw;
   }
   .scene {
     top: calc(78px + 19vw);
@@ -566,17 +579,17 @@ h1 {
     transform: none;
     gap: 1px;
     z-index: 2;
-    max-width: 65%;
+    max-width: calc(100% - 122px);
   }
   #pick-label:hover,
   #showpiece:hover + .pick #pick-label {
     transform: none;
   }
   #featured-title {
-    font-size: 27px;
+    font-size: clamp(18px, 5.25vw, 22px);
   }
   #featured-price {
-    font-size: 12px;
+    font-size: 14px;
   }
   .carousel {
     width: 91%;
@@ -704,8 +717,13 @@ h1 {
   max-width: 520px;
   margin: 20px 0 30px;
 }
-.hand {
-  font: 500 clamp(26px, 2.4vw, 48px) Caveat;
+.caption {
+  font:
+    750 clamp(18px, 1.65vw, 32px) / 1.25 Manrope,
+    Arial,
+    sans-serif;
+  letter-spacing: -0.035em;
+  text-wrap: balance;
   color: var(--wine);
   margin-bottom: 8px;
 }
@@ -715,26 +733,11 @@ h1 {
   gap: 4vw;
   margin-top: 3vw;
 }
-.steps span {
-  font: 600 50px Caveat;
-  color: var(--wine);
-}
 .steps h3 {
   margin: 10px 0;
 }
 .steps p {
   margin-bottom: 15px;
-}
-.quotes strong {
-  letter-spacing: 0.25em;
-  color: var(--wine);
-}
-.quotes p {
-  font:
-    600 25px/1.24 Cormorant,
-    Georgia,
-    serif;
-  margin-top: 15px;
 }
 .source {
   margin-top: 12px;
@@ -1020,13 +1023,12 @@ h1 {
     inset 0 3px 5px #fff8;
 }
 #preview-text {
-  font:
-    600 clamp(26px, 3vw, 36px) / 1 Caveat,
-    cursive;
+  font: 400 clamp(20px, 2vw, 27px) / 1.18 var(--display);
+  letter-spacing: -0.025em;
+  text-wrap: balance;
   transition: color 0.4s;
   text-align: center;
   overflow-wrap: anywhere;
-  transform: rotate(-3deg);
   text-shadow: 0 1px #fff;
 }
 #preview-text.sample {
@@ -1148,10 +1150,18 @@ h1 {
   overflow-wrap: anywhere;
   gap: clamp(20px, 2.1vw, 36px);
 }
+.occasion,
+.story .caption {
+  font:
+    800 clamp(12px, 0.96vw, 18px) / 1.4 Manrope,
+    Arial,
+    sans-serif;
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+  margin-bottom: 14px;
+}
 .occasion {
-  font: 500 clamp(23px, 2vw, 34px) / 1.2 Caveat;
   color: #ffd9be;
-  margin-bottom: 12px;
 }
 #album-text h3 {
   font-size: clamp(38px, 3.8vw, 66px);
@@ -1271,7 +1281,6 @@ h1 {
   }
 }
 /* Печатные иллюстрации и витрина */
-.sign,
 .stamp,
 .home img,
 .baker,
@@ -1401,7 +1410,6 @@ footer h2 {
   background-image:
     linear-gradient(90deg, #c0324333 50%, transparent 50%), linear-gradient(#c0324333 50%, transparent 50%);
   background-size: 27px 27px;
-  transform: rotate(-0.8deg);
   border-radius: 24px;
 }
 .picnic {
@@ -1463,10 +1471,6 @@ footer h2 {
 .story .btn {
   margin-top: 10px;
 }
-.story .hand {
-  transform: rotate(-5deg);
-  transform-origin: left center;
-}
 .bottom {
   padding-block: 7vw;
 }
@@ -1488,11 +1492,6 @@ footer h2 {
 }
 #reviews .bottom {
   text-align: center;
-}
-#reviews .quotes p {
-  font-size: clamp(23px, 2vw, 34px);
-  line-height: 1.16;
-  color: #5d1b27;
 }
 footer {
   position: relative;
@@ -1635,9 +1634,6 @@ footer .bottom {
   #how .steps p {
     grid-column: 2;
   }
-  .steps span {
-    font-size: 36px;
-  }
   .steps h3 {
     font-size: 22px;
   }
@@ -1715,9 +1711,8 @@ footer .bottom {
   filter: url(#cherry-ink);
   rotate: -5deg;
 }
-.bill .hand {
-  font-size: 36px;
-  line-height: 1;
+.bill .caption {
+  font: 400 27px/1.15 var(--display);
   margin: 0;
 }
 #estimate {
@@ -1777,8 +1772,8 @@ footer .bottom {
   .bill > img {
     width: 65px;
   }
-  .bill .hand {
-    font-size: 28px;
+  .bill .caption {
+    font-size: 23px;
   }
   .menu-line {
     font-size: 13px;
@@ -1826,11 +1821,8 @@ footer .bottom {
   font-size: clamp(48px, 5.6vw, 112px);
   line-height: 1;
 }
-.taste-heading .hand {
-  font-size: clamp(25px, 2.4vw, 48px);
-  line-height: 1.04;
-  transform: rotate(-4deg);
-  margin: 24px 0 8px;
+.taste-heading .caption {
+  margin: 20px 0 0;
   overflow-wrap: anywhere;
 }
 #taste-order {
@@ -1948,9 +1940,13 @@ footer .bottom {
 #tastes button:last-child {
   border-bottom: 1px dashed #b35765;
 }
-#tastes .hand {
+#tastes .caption {
   margin: 0;
-  font: 600 1.02em Caveat;
+  font:
+    750 0.73em/1.3 Manrope,
+    Arial,
+    sans-serif;
+  font-variant-numeric: tabular-nums;
 }
 #tastes i {
   border-radius: 50%;
@@ -2015,8 +2011,8 @@ footer .bottom {
   .taste-heading br {
     display: none;
   }
-  .taste-heading .hand {
-    font-size: 25px;
+  .taste-heading .caption {
+    font-size: 18px;
     margin: 12px 0 0;
   }
   .taste-display {
@@ -2038,7 +2034,7 @@ footer .bottom {
   display: none;
 }
 #featured-title.long {
-  font-size: 2.1vw;
+  font-size: 1.7vw;
 }
 @media (max-width: 760px) {
   .mobile-estimate {
@@ -2059,21 +2055,11 @@ footer .bottom {
   .bill {
     padding-top: 10px;
   }
-  #featured-title {
-    display: -webkit-box;
-    -webkit-box-orient: vertical;
-    -webkit-line-clamp: 2;
-    overflow: hidden;
-    padding-right: 4px;
-  }
   #featured-title.long {
-    font-size: 21px;
+    font-size: 17px;
   }
 }
 
-.text-sign {
-  font-size: calc(clamp(46px, 8.5vw, 160px) * var(--brand-fit, 1));
-}
 #quick-bag {
   display: none;
   position: fixed;
@@ -2098,9 +2084,6 @@ body:has(#quick-bag.away:not([hidden])) #toast {
 @media (max-width: 760px) {
   #quick-bag {
     font-size: 14px;
-  }
-  .text-sign {
-    font-size: calc(13vw * var(--brand-fit, 1));
   }
 }
 body:has(dialog[open]) #quick-bag {

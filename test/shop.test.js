@@ -61,6 +61,16 @@ test('Заявка, лимиты, права, статусы и восстано
   const card = await sharedPage()
   assert.ok(card.includes('<title>' + products[0].name + ' — ' + settings.brand + '</title>'))
   assert.ok(card.includes('https://example.test' + products[0].image))
+  assert.ok(card.includes('<span class="wordmark" data-brand>' + settings.brand + '</span>'))
+  for (const font of ['Manrope', 'Yeseva']) {
+    const file = await fetch(new URL('/fonts/' + font + '.woff2', url))
+    assert.equal(file.headers.get('content-type'), 'font/woff2')
+    assert.equal(Buffer.from(await file.arrayBuffer()).toString('ascii', 0, 4), 'wOF2')
+  }
+  await request('settings', { ...settings, brand: 'Пироги & <Кофе>' })
+  const renamed = await sharedPage()
+  assert.ok(renamed.includes('<span class="wordmark" data-brand>Пироги &amp; &lt;Кофе&gt;</span>'))
+  await request('settings', settings)
   const day = days[5].day
   await request('day', { day, limit: 1 })
   const sample = {

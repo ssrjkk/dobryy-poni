@@ -1,5 +1,24 @@
 import { $, all, h, icon, money, dateText } from './ui.js'
 
+// Размер зависит от реальной ширины букв, в том числе при смене названия в кабинете.
+export function fitWordmark() {
+  const mark = $('.wordmark')
+  const heading = mark.parentElement
+  const fit = () => {
+    const scale = Math.min(1, heading.clientWidth / (mark.offsetWidth || 1))
+    mark.style.setProperty('--fit', scale)
+  }
+  fit()
+  if (typeof ResizeObserver !== 'undefined') {
+    const observer = new ResizeObserver(fit)
+    observer.observe(mark)
+    observer.observe(heading)
+  } else {
+    window.addEventListener('resize', fit)
+    document.fonts.ready.then(fit)
+  }
+}
+
 export function samples(settings, product, choose) {
   const strip = $('.samples')
   strip.innerHTML = settings.hero
@@ -23,7 +42,7 @@ export function cakePhoto(p, slices, form, initial) {
   view.insertAdjacentHTML(
     'beforeend',
     `<div id="cutaway"><div class="cut-plate"><div class="saucer"></div><img alt="" id="cut-photo"></div>
- <div class="cut-title hand"></div></div>
+ <div class="cut-title caption"></div></div>
  <button type="button" id="cut-toggle" aria-pressed="false"></button>`,
   )
   const toggle = $('#cut-toggle'),
@@ -102,7 +121,7 @@ export function orderSlip(items, product, cost, custom, example) {
   )
   return `<aside class="slip"><div class="slip-paper">
  <img class="slip-logo" src="/images/${custom ? 'baker' : 'runner'}.webp" alt="">
- <div class="hand">${custom ? 'По вашей задумке' : 'Ваш заказ'}</div>
+ <div class="caption">${custom ? 'По вашей задумке' : 'Ваш заказ'}</div>
  ${
    custom
      ? `<p>${example ? h(example.title) : 'Приложите пример или опишите, что хотите заказать.'}</p>

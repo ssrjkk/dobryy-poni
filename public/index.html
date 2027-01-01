@@ -8,7 +8,8 @@
     <link rel="stylesheet" href="/base.css" />
     <link rel="stylesheet" href="/shop.css" />
     <link rel="stylesheet" href="/atelier.css" />
-    <link rel="preload" href="/fonts/Yeseva.ttf" as="font" type="font/ttf" crossorigin />
+    <link rel="preload" href="/fonts/Yeseva.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href="/fonts/Manrope.woff2" as="font" type="font/woff2" crossorigin />
     <script type="module" src="/shop.js"></script>
   </head>
   <body>
@@ -50,12 +51,8 @@
       <section id="hero" aria-label="Угощения от Анны">
         <div class="scene" aria-hidden="true"></div>
         <h1>
-          <img class="sign" alt="Добрый пони" src="/images/sign.webp" fetchpriority="high" /><span
-            class="text-sign"
-            data-brand
-            hidden
-          ></span
-          ><span class="sr"> — торты, караваи и фуршеты на заказ в Петербурге</span>
+          <span class="wordmark" data-brand><!-- bakery-name --></span>
+          <span class="sr"> — торты, караваи и фуршеты на заказ в Петербурге</span>
         </h1>
         <div class="sparkles" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></div>
         <div class="invitation">
@@ -122,7 +119,7 @@
         <div class="wrap tasting">
           <div class="taste-heading">
             <h2>А что <br />внутри?</h2>
-            <div class="hand" id="taste-name"></div>
+            <div class="caption" id="taste-name"></div>
           </div>
           <div class="taste-display">
             <div class="saucer"></div>
@@ -167,7 +164,7 @@
             />
           </div>
           <div>
-            <div class="hand">Давайте знакомиться!</div>
+            <div class="caption">Давайте знакомиться!</div>
             <h2>Я Анна</h2>
             <p id="intro"></p>
             <p id="bio"></p>
@@ -240,13 +237,13 @@
             <img src="/images/runner.webp" alt="" class="footer-runner" />
           </a>
           <div class="footer-cta">
-            <div class="hand">Что испечём для вас?</div>
+            <div class="caption">Что испечём для вас?</div>
             <button class="btn" id="callback">Обсудить заказ <span data-icon="right"></span></button>
           </div>
         </div>
         <div class="row" id="my-orders" hidden></div>
         <div class="credits">
-          <span data-brand></span><button id="privacy">Обработка данных</button>
+          <span data-brand><!-- bakery-name --></span><button id="privacy">Обработка данных</button>
           <a
             class="developer"
             href="https://github.com/ssrjkk"

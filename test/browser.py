@@ -22,6 +22,12 @@ with TemporaryDirectory(dir='data') as directory, Popen(['node','server.js'],env
     click('dialog [type=submit]')
     p.wait_for_selector('dialog',state='hidden')
    p.wait_for_selector('#showpiece[aria-label*="бант"]')
+   p.evaluate('document.fonts.ready')
+   assert p.inner_text('.wordmark')=='Добрый пони'
+   assert p.evaluate('''() => ['.wordmark', '#featured-title', '.quotes p', '.developer strong'].every(selector=>{
+     const style=getComputedStyle(document.querySelector(selector))
+     return style.fontStyle==='normal' && /^(Yeseva|Manrope)/.test(style.fontFamily)
+   }) && [...document.fonts].every(font=>font.status==='loaded')''')
    def swipe(x):
     p.evaluate('''x=>{const target=document.querySelector('#showpiece')
     const point=new Touch({identifier:1,target,clientX:x,clientY:180})
@@ -192,10 +198,17 @@ with TemporaryDirectory(dir='data') as directory, Popen(['node','server.js'],env
    click('#order [type=submit]')
    click('#done')
    print('tasting, party order OK')
+   assert p.inner_text('.wordmark')=='Проверка'
+   p.evaluate("name=>document.querySelectorAll('[data-brand]').forEach(el=>el.textContent=name)", 'Ш'*35)
    for w in [320,360,390,430,720,768,820,960,1024,1280,1440,1920]:
     p.set_viewport_size({'width':w,'height':850})
     p.evaluate('document.fonts.ready')
     p.evaluate('new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done)))')
+    p.wait_for_function('''() => {
+      const mark=document.querySelector('.wordmark').getBoundingClientRect()
+      const box=document.querySelector('h1').getBoundingClientRect()
+      return mark.left >= box.left-1 && mark.right <= box.right+1 && mark.width >= box.width-2
+    }''')
     assert p.evaluate('document.body.scrollWidth')<=w, w
    assert not errors,errors
    print('custom order, layout OK')
