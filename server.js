@@ -1,9 +1,19 @@
+import { checkPickup, requestChange, decideChange, changeOptions } from './changes.js'
 import { payInfo, payMode, charge, protectCharge, hook, refundOrder, verifyPending } from './payments.js'
 import { shipMode, shipInfo, courier, protectDelivery, trackLive } from './courier.js'
 import { configureDigest, digestPreview, sendDigest } from './digest.js'
 import { deliver, getOrder, notify, on, outbox, retry } from './integrations.js'
 import { book, editKitchen, statusCosts, movements } from './kitchen.js'
-import { createRoom, guestRoom, guestDesign, bakeRoom, validateUpdate } from './rooms.js'
+import {
+  duplicate,
+  keepReceipt,
+  recover,
+  createRoom,
+  guestRoom,
+  guestDesign,
+  bakeRoom,
+  validateUpdate,
+} from './rooms.js'
 import { inks, suggestedWeight } from './public/cake.js'
 import { createServer } from 'node:http'
 import { readFileSync, writeFileSync, existsSync } from 'node:fs'
@@ -94,7 +104,7 @@ function reserve(day, load) {
 // Только для записей, которые владелица уже приняла вне сайта.
 function manualOrder(input) {
   const nonce = 'manual-' + str(input.nonce, 70, 20)
-  const prior = db.prepare('SELECT id FROM orders WHERE nonce=?').get(nonce)
+  const prior = duplicate(nonce, input)
   if (prior) return prior
   const day = validDay(input.day)
   const load = num(input.load, 1, 100)
@@ -131,11 +141,13 @@ function manualOrder(input) {
   const result = db
     .prepare("INSERT INTO orders(day,load,status,paid,json,nonce) VALUES(?,?,'Подтверждён',?,?,?)")
     .run(day, load, paid, JSON.stringify(data), nonce)
+  keepReceipt(result.lastInsertRowid, input)
   return { id: result.lastInsertRowid }
 }
 function order(input) {
   const nonce = str(input.nonce, 70, 20)
-  const prior = db.prepare('SELECT id FROM orders WHERE nonce=?').get(nonce)
+  check(!nonce.startsWith('manual-') && input.nonce === nonce)
+  const prior = duplicate(nonce, input)
   if (prior) return prior
   check(input.consent === true, 'Нужно согласие на обработку данных')
   const name = str(input.name, 70, 2),
@@ -215,7 +227,7 @@ function order(input) {
     address,
     note,
     custom,
-    time: clock(input.time),
+    time: checkPickup(input.day, input.time ?? ''),
     example,
     items,
     total,
@@ -342,6 +354,7 @@ function edit(url, b) {
       check(taken - credit + load <= limit, 'Недостаточно мест. Измените лимит в календаре.', 409)
     }
     const data = JSON.parse(row.json)
+    check(!data.change, 'Сначала ответьте на запрос переноса или отмены', 409)
     b.time = clock(b.time ?? data.time)
     protectCharge(row.id, b.paid)
     if (
@@ -536,15 +549,24 @@ async function handle(req, res) {
       const { id } = guestRoom({ key: b.key, action: 'view' })
       return send(res, await charge(id, b))
     }
+    if (url === '/api/change-days') {
+      rate(ip + 'change-days', 120)
+      return send(res, changeOptions(b, calendar))
+    }
     if (url === '/api/room') {
       rate(ip + 'room', 600)
       if (b.action !== 'view') rate(ip + 'message', 50)
       const room = transaction(() => {
+        if (['move', 'cancel', 'withdraw'].includes(b.action)) return requestChange(b, calendar)
         const room = guestRoom(b)
         if (b.action !== 'view') notify(room.id, 'Ответ клиента по заказу')
         return room
       })
       return send(res, { ...room, payment: payInfo(room), shipping: shipInfo(room) })
+    }
+    if (url === '/api/recover') {
+      rate(ip + 'recover', 80)
+      return send(res, recover(b))
     }
     if (url === '/api/order') {
       rate(ip + 'order', 30)
@@ -626,6 +648,11 @@ async function handle(req, res) {
       status: latest.status,
     })
   }
+  if (url === '/api/decision')
+    return send(
+      res,
+      transaction(() => decideChange(b, calendar)),
+    )
   if (url === '/api/movements') return send(res, movements(b.before))
   if (url === '/api/kitchen')
     return send(

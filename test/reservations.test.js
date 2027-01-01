@@ -1,0 +1,192 @@
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { spawn } from 'node:child_process'
+import { mkdtempSync, rmSync, mkdirSync, readFileSync } from 'node:fs'
+import { once } from 'node:events'
+import { randomUUID } from 'node:crypto'
+
+async function launch(t) {
+  mkdirSync('data', { recursive: true })
+  const dir = mkdtempSync('data/test-')
+  const password = randomUUID()
+  const server = spawn(process.execPath, ['server.js'], {
+    env: {
+      PUBLIC_URL: 'https://example.test',
+      PATH: process.env.PATH,
+      HOST: '127.0.0.1',
+      PORT: '0',
+      DATA_DIR: dir,
+      ADMIN_PASSWORD: password,
+    },
+    stdio: ['ignore', 'pipe', 'inherit'],
+  })
+  t.after(async () => {
+    if (server.exitCode === null) {
+      server.kill()
+      await once(server, 'exit')
+    }
+    rmSync(dir, { recursive: true })
+  })
+  const port = await new Promise((resolve, reject) => {
+    server.once('exit', () => reject(Error('Сервер остановлен')))
+    server.stdout.once('data', (buf) => resolve(String(buf).trim().split(' ').at(-1)))
+  })
+  const url = 'http://127.0.0.1:' + port + '/api/'
+  let cookie = ''
+  async function request(route, data, code = 200) {
+    const headers = { 'X-Shop': 'pony', 'Content-Type': 'application/json', cookie }
+    const res = await fetch(url + route, {
+      headers,
+      method: data ? 'POST' : 'GET',
+      body: JSON.stringify(data),
+    })
+    const result = await res.json()
+    assert.equal(res.status, code, JSON.stringify(result).slice(0, 120))
+    if (res.headers.has('set-cookie')) cookie = res.headers.get('set-cookie').split(';')[0]
+    return result
+  }
+  await request('login', { password })
+  const { days } = await request('shop')
+  const sample = {
+    name: 'Тест',
+    phone: '+70000000000',
+    note: 'Торт с вишней',
+    custom: true,
+    day: days[4].day,
+    time: '15:00',
+    items: [],
+    consent: true,
+    nonce: randomUUID(),
+    attempt: 'a'.repeat(64),
+  }
+  return { days, sample, request }
+}
+test('Обрыв связи, повтор, другая вкладка и замена личной ссылки', async (t) => {
+  const { sample, request } = await launch(t)
+  const { nonce, attempt } = sample
+  await request('recover', { nonce, attempt }, 404)
+  const first = await request('order', sample)
+  assert.equal((await request('recover', { nonce, attempt })).key, first.key)
+  assert.equal((await request('order', sample)).key, first.key)
+  await request('recover', { nonce }, 400)
+  await request('recover', { nonce, attempt: 'b'.repeat(64) }, 409)
+  await request('order', { ...sample, attempt: 'b'.repeat(64) }, 409)
+  await request('order', { ...sample, note: 'Другая заявка' }, 409)
+  const { orders } = await request('admin')
+  assert.equal(orders.length, 1)
+  assert.equal((await request('services')).messages.length, 2)
+  assert.equal('attempt' in orders[0], false)
+  await request('manage-room', { action: 'rotate', id: first.id })
+  await request('recover', { nonce, attempt }, 409)
+  await request('order', sample, 409)
+  await request('manage-room', { action: 'revoke', id: first.id })
+  await request('recover', { nonce, attempt }, 409)
+})
+test('Смена даты, последнее свободное место, два решения и сохранение оплаты с эскизом', async (t) => {
+  const { sample, request, days } = await launch(t)
+  const { id, key } = await request('order', sample)
+  const room = (args = {}, code = 200) => request('room', { key, action: 'view', ...args }, code)
+  const slot = days[9].day
+  const reserve = (limit) => request('day', { day: slot, limit })
+  const decision = (o, params = {}, status = 200) =>
+    request('decision', { id, version: o.version, seq: o.change.seq, approve: true, ...params }, status)
+  const free = async (i) => (await request('shop')).days[i].free
+  const design = readFileSync('public/images/item10.webp').toString('base64')
+  await request('manage-room', {
+    id,
+    action: 'quote',
+    base: 5000,
+    decor: 400,
+    delivery: 0,
+    deposit: 2500,
+    version: 0,
+    text: 'С эскизом',
+    design,
+  })
+  const quote = (await room()).quote.seq
+  await room({ action: 'accept', seq: quote, acceptDesign: true })
+  const pay = { key, action: 'pay', quoteSeq: quote, amount: 2500, mode: 'demo', paid: 0, confirm: true }
+  await request('payment', pay)
+  const o = await room()
+  assert.equal(o.paid, 2500)
+  await reserve(1)
+  const move = { action: 'move', day: slot, time: '14:30', version: o.version, text: 'Перенесли праздник' }
+  const initial = await free(4)
+  await room({ ...move, day: o.day, time: o.time }, 400)
+  await room({ ...move, day: days[0].day }, 409)
+  const pending = await room(move)
+  assert.equal(pending.payment.due, 0)
+  await request('payment', { ...pay, paid: 2500, amount: 2900 }, 409)
+  assert.equal(await free(4), initial)
+  assert.equal(await free(9), 1)
+  await room(move, 409)
+  await request('manual', {
+    name: 'Авито',
+    phone: '',
+    note: 'Второй заказ',
+    day: slot,
+    load: 1,
+    source: 'Авито',
+    total: 2500,
+    paid: 0,
+    address: '',
+    nonce: randomUUID(),
+  })
+  await decision(pending, {}, 409)
+  assert.equal((await room()).day, o.day)
+  await reserve(2)
+  await decision(pending)
+  await decision(pending, {}, 409)
+  assert.equal(await free(4), initial + 1)
+  assert.equal(await free(9), 0)
+  const after = await room()
+  assert.equal(after.day, slot)
+  assert.equal(after.time, '14:30')
+  assert.equal(after.quote.state, 'accepted')
+  assert.equal(after.paid, 2500)
+  assert.equal(after.payment.due, 2900)
+  await request('payment', { ...pay, paid: 2500, amount: 2900 }, 409)
+  assert.equal((await request('design', { key, seq: after.quote.seq })).image, design)
+  await request('design', { key, seq: quote }, 409)
+  const cancel = await room({ action: 'cancel', version: after.version })
+  await decision(cancel)
+  const closed = await room()
+  assert.equal(closed.paid, 2500)
+  assert.equal(closed.quote, null)
+  assert.equal(closed.status, 'Отменён')
+  assert.equal(await free(9), 1)
+  await request('design', { key, seq: after.quote.seq }, 409)
+  await room({ action: 'move', version: closed.version }, 409)
+})
+test('Отзыв клиентом, отказ пекаря и перенос времени в полностью занятый день', async (t) => {
+  const { sample, request } = await launch(t)
+  const { id, key } = await request('order', sample)
+  const room = (args = {}, code = 200) => request('room', { key, action: 'view', ...args }, code)
+  const move = { action: 'move', day: sample.day, time: '17:00', version: 0 }
+  await request('day', { day: sample.day, limit: 1 })
+  const first = await room(move)
+  const next = await room({ action: 'withdraw', version: first.version, seq: first.change.seq })
+  const decision = { id, version: first.version, seq: first.change.seq, approve: true }
+  await request('decision', decision, 409)
+  const second = await room({ ...move, version: next.version })
+  const decline = { id, version: second.version, seq: second.change.seq, approve: false }
+  await request('decision', decline, 400)
+  await request('decision', { ...decline, text: 'Свободна только в 15 часов' })
+  const after = await room()
+  assert.equal(after.time, '15:00')
+  assert.equal(after.lastDecision.text, 'Свободна только в 15 часов')
+  assert.equal(after.change, null)
+})
+
+test('Заказы на сегодня — прошедшее время по Москве отклонено, бронь не списана', async (t) => {
+  const { sample, request } = await launch(t)
+  await request('settings', { ...(await request('shop')).settings, lead: 0 })
+  const { days } = await request('shop')
+  const today = days[0].day
+  const result = await request('order', { ...sample, day: today, time: '00:00' }, 400)
+  assert.match(result.error, /по Москве/)
+  assert.equal((await request('shop')).days[0].free, days[0].free)
+  await request('order', { ...sample, day: today, time: '' })
+  assert.equal((await request('shop')).days[0].free, days[0].free - 1)
+  await request('order', { ...sample, nonce: randomUUID(), day: days[1].day, time: '00:00' })
+})

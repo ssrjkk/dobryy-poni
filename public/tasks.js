@@ -31,6 +31,10 @@ export function tasksFor(orders, today, tomorrow) {
       if (o.total > o.paid) task('money', 'Проверить остаток после выдачи', 'operations', o.total - o.paid, 0)
       continue
     }
+    if (o.change) {
+      task('schedule', o.change.kind === 'move' ? 'Рассмотреть перенос' : 'Рассмотреть отмену', 'order', 0, 0)
+      continue
+    }
     const due = o.day <= today
     const soon = o.day <= tomorrow
     if (o.day < today) task('schedule', 'Дата выдачи прошла', 'order', 0, 0)

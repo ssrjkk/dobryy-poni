@@ -1,3 +1,4 @@
+import { decisionPanel } from './changes.js'
 import { tasksFor } from './tasks.js'
 import { operations, services } from './services.js'
 import { kitchen, costFields } from './kitchen.js'
@@ -128,7 +129,7 @@ function list(arr) {
         (
           o,
         ) => `<button class="box" data-order="${o.id}"><div class="info"><small>№${o.id} · ${dateText(o.day, true)} ${h(o.time)} · ${h(o.source || 'Сайт')} ${o.demo ? '· Тест' : ''}</small><b>${h(o.name)}</b><small>${h(lines(o))}</small></div>
-  <span class="state">${o.status}${o.needsReply ? '<br>● Ответ клиента' : o.quote ? '<br>Смета · ' + quoteState[o.quote.state] : ''}</span><div><strong>${o.total ? money(o.total) : 'По запросу'}</strong><small>Внесено ${money(o.paid)}</small></div></button>`,
+  <span class="state">${o.status}${o.change ? (o.change.kind === 'cancel' ? '<br>Запрос отмены' : '<br>Запрос переноса') : o.needsReply ? '<br>● Ответ клиента' : o.quote ? '<br>Смета · ' + quoteState[o.quote.state] : ''}</span><div><strong>${o.total ? money(o.total) : 'По запросу'}</strong><small>Внесено ${money(o.paid)}</small></div></button>`,
       )
       .join('') || '<p class="box">Заявок пока нет.</p>') +
     '</div>'
@@ -275,7 +276,7 @@ function inbox() {
   ]
     .map(([k, n]) => `<div class="box">${k}<strong>${n}</strong></div>`)
     .join('')}</div>
-  <div id="priorities"></div>${schedule()}<div class="filter"><input type="search" placeholder="Имя, номер заказа или телефон" id="find"><select id="state">${options(['Все статусы', ...statuses, 'Ответы клиентов', 'Ждут согласования'])}</select></div><div id="results"></div>`
+  <div id="priorities"></div>${schedule()}<div class="filter"><input type="search" placeholder="Имя, номер заказа или телефон" id="find"><select id="state">${options(['Все статусы', ...statuses, 'Ответы клиентов', 'Ждут согласования', 'Перенос и отмена'])}</select></div><div id="results"></div>`
   drawTasks()
   $('#manual').onclick = () => addManual(days[0].day)
   $('#refresh').onclick = load
@@ -287,6 +288,7 @@ function inbox() {
           (!$('#state').selectedIndex ||
             o.status === $('#state').value ||
             ($('#state').value === 'Ответы клиентов' && o.needsReply) ||
+            ($('#state').value === 'Перенос и отмена' && o.change) ||
             ($('#state').value === 'Ждут согласования' && o.quote?.state === 'waiting')) &&
           [o.name, o.phone, String(o.id)].some((v) => v.toLowerCase().includes(q)),
       ),
@@ -325,6 +327,7 @@ function order(id, openRoom = false) {
   const o = orders.find((o) => o.id === id)
   if (!o) return
   if (openRoom) return manageRoom(o, load, order)
+  if (o.change) return decisionPanel(o, load, order, days)
   show(`<h2>Заказ №${id}</h2><form class="stack">
     <button class="btn outline" id="open-room" type="button">${o.needsReply ? '● Ответ клиента' : 'Смета и переписка'}${o.hasReference ? ' · фото' : ''}</button>
     <button class="btn outline" type="button" id="open-ops">Оплата и доставка</button>

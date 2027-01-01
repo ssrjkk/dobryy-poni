@@ -308,3 +308,118 @@
 .room-editor #preview-design[hidden] {
   display: none;
 }
+#order-tools {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px 24px;
+  flex-wrap: wrap;
+  margin-top: 22px;
+}
+#order-tools:empty {
+  display: none;
+}
+#order-tools .link {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 14px;
+  margin: 0;
+  min-height: 34px;
+}
+.change-note {
+  border-radius: 18px;
+  padding: 20px;
+  background: #ffe1db;
+  overflow-wrap: anywhere;
+}
+#status .change-note {
+  background: #fff7e7;
+  margin-top: 16px;
+}
+.change-note p {
+  white-space: pre-wrap;
+}
+.change-note h3 {
+  font-size: clamp(20px, 2.4vw, 29px);
+}
+.change-dialog {
+  width: min(96%, 540px);
+  min-width: 0;
+  padding: clamp(18px, 3vw, 34px);
+}
+.change-dialog .stack {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 13px;
+}
+.change-dialog .spread {
+  flex-wrap: wrap;
+}
+.change-dialog h2 {
+  font-size: clamp(26px, 4vw, 35px);
+  margin-bottom: 12px;
+}
+.compare-date {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: 12px;
+}
+.compare-date div,
+.current-day {
+  display: grid;
+  gap: 4px;
+}
+.compare-date b,
+.current-day b {
+  font-size: 15px;
+  color: var(--wine);
+}
+.compare-date div:first-child b {
+  color: var(--dim);
+}
+.switch-change {
+  background: #f7e5dd;
+  border-radius: 22px;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  padding: 4px;
+}
+.switch-change button {
+  padding: 10px 3px;
+  font-size: 14px;
+  font-weight: 650;
+  border-radius: 22px;
+}
+.switch-change [aria-pressed='true'] {
+  background: var(--wine);
+  color: white;
+}
+#move-calendar .month {
+  margin-top: 0;
+}
+.change-dialog .btn {
+  white-space: normal;
+}
+@media (max-width: 470px) {
+  .compare-date {
+    grid-template-columns: 1fr;
+    gap: 8px;
+  }
+  .compare-date svg {
+    display: none;
+  }
+  #order-tools {
+    gap: 4px 16px;
+  }
+  #order-tools .link {
+    font-size: 13px;
+  }
+  #move-calendar .days {
+    gap: 3px;
+  }
+  #move-calendar .days button {
+    min-height: 34px;
+    font-size: 17px;
+  }
+}

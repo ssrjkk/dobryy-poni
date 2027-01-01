@@ -7,6 +7,7 @@
     <link rel="icon" href="/images/runner.webp" />
     <link rel="stylesheet" href="/base.css" />
     <link rel="stylesheet" href="/shop.css" />
+    <link rel="stylesheet" href="/atelier.css" />
     <link rel="preload" href="/fonts/Yeseva.ttf" as="font" type="font/ttf" crossorigin />
     <script type="module" src="/shop.js"></script>
   </head>
@@ -16,6 +17,7 @@
         <feColorMatrix type="matrix" values="0 0 0 0 .63  0 0 0 0 .043  0 0 0 0 .115  0 -1.13 0 1.09 0" />
       </filter>
     </svg>
+    <a class="skip" href="#catalog">К витрине</a>
     <header>
       <div class="bar">
         <a class="home" href="/" aria-label="На главную"
@@ -88,8 +90,9 @@
             </svg>
           </button>
           <div class="carousel">
-            <button aria-label="Предыдущий слайд" class="round" id="prev" data-icon="left"></button
-            ><span id="current">01</span><span class="slash">/</span><span>03</span
+            <button aria-label="Предыдущий слайд" class="round" id="prev" data-icon="left"></button>
+            <div class="samples" role="group" aria-label="Угощения на обложке"></div>
+            <span id="current">01</span><span class="slash">/</span><span>03</span
             ><button aria-label="Следующий слайд" class="round" id="next" data-icon="right"></button>
           </div>
         </div>
@@ -177,50 +180,81 @@
           <img src="/images/torte.webp" alt="" class="stamp" />
           <h2>Как заказать</h2>
         </div>
-        <div class="steps">
+        <div class="steps order-path">
+          <svg class="stitch" viewBox="0 0 1000 92" preserveAspectRatio="none" aria-hidden="true">
+            <path
+              d="M73 59 C134 3 298 110 394 41 C434 9 365 1 384 47 C397 80 433 50 441 43 M552 45 C614 84 659 10 714 38 C758 59 699 94 694 56 C685 3 802 45 895 53"
+            />
+          </svg>
           <article>
             <span>01</span>
-            <h3>Выберите угощение</h3>
-            <p>Добавьте в корзину то, что понравилось. Для торта укажите вес и пожелания к оформлению.</p>
+            <h3>Найдите свой вкус</h3>
+            <p>Посмотрите торт в разрезе или соберите меню на всю компанию. Я помогу рассчитать порции.</p>
+            <button class="link" id="how-plan">Собрать меню <i data-icon="right" data-size="16"></i></button>
           </article>
           <article>
             <span>02</span>
-            <h3>Отправьте заявку</h3>
+            <h3>Расскажите о празднике</h3>
             <p>
-              Найдите свободный день в календаре и оставьте свой телефон. Я свяжусь с вами, чтобы уточнить
-              детали и подтвердить сумму.
+              Выберите дату и приложите фото для вдохновения. Обсудим оформление и стоимость на странице
+              заказа.
             </p>
+            <button class="link" id="how-day">
+              Проверить дату <i data-icon="calendar" data-size="16"></i>
+            </button>
           </article>
           <article>
             <span>03</span>
-            <h3>Получите заказ</h3>
+            <h3>Встречайте гостей</h3>
             <p id="delivery"></p>
+            <a class="link" href="#contacts">Как связаться <i data-icon="down" data-size="16"></i></a>
           </article>
         </div>
       </section>
       <section id="reviews">
         <div class="wrap bottom">
-          <h2>За вашим столом</h2>
+          <div class="letters-title"><h2>За вашим столом</h2></div>
           <p class="source"></p>
           <div class="steps quotes"></div>
         </div>
       </section>
     </main>
     <footer id="contacts">
-      <img src="/images/runner.webp" alt="" class="footer-runner" />
       <div class="wrap bottom">
-        <div class="spread">
-          <div>
+        <div class="footer-layout">
+          <div class="contact-copy">
             <h2>Контакты</h2>
             <p>Санкт-Петербург · м. Озерки</p>
             <div id="links"></div>
           </div>
-          <button class="btn" id="callback">Обсудить заказ <span data-icon="right"></span></button>
+          <a class="pony-seal" href="#hero" aria-label="Вернуться к началу страницы">
+            <svg viewBox="0 0 200 200" aria-hidden="true">
+              <defs>
+                <path id="postmark" d="M100 100m-78 0a78 78 0 1 1 156 0a78 78 0 1 1 -156 0" />
+              </defs>
+              <text>
+                <textPath href="#postmark" textLength="490">САНКТ-ПЕТЕРБУРГ ✦ ВЫПЕЧКА НА ЗАКАЗ ✦</textPath>
+              </text>
+              <circle cx="100" cy="100" r="70" fill="none" stroke="currentColor" stroke-width="1.3" />
+            </svg>
+            <img src="/images/runner.webp" alt="" class="footer-runner" />
+          </a>
+          <div class="footer-cta">
+            <div class="hand">Что испечём для вас?</div>
+            <button class="btn" id="callback">Обсудить заказ <span data-icon="right"></span></button>
+          </div>
         </div>
         <div class="row" id="my-orders" hidden></div>
         <div class="credits">
-          <span data-brand></span><button id="privacy">Обработка данных</button
-          ><a href="https://ssrjkk.github.io/" target="_blank" rel="noopener">Разработка сайта — SSRJKK ↗</a>
+          <span data-brand></span><button id="privacy">Обработка данных</button>
+          <a
+            class="developer"
+            href="https://github.com/ssrjkk"
+            target="_blank"
+            rel="noopener noreferrer"
+            aria-label="Разработчик сайта ssrjkk на GitHub"
+            >Сайт разработал <strong>ssrjkk</strong> <span data-icon="right" data-size="16"></span
+          ></a>
         </div>
       </div>
     </footer>

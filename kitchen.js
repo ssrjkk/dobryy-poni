@@ -72,6 +72,7 @@ function consume(b, current) {
   verify(!!o.consumption === undo, 'Списание уже изменилось', 409)
   let receipt = o.consumption
   if (!undo) {
+    verify(!o.change, 'Сначала рассмотрите запрос клиента', 409)
     verify(!!o.demo === config().demo, 'Режим заказа отличается от текущего', 409)
     verify(
       ['Подтверждён', 'Готовится', 'Готов', 'Выдан'].includes(row.status) &&

@@ -3,6 +3,7 @@ import { createHash, randomBytes } from 'node:crypto'
 import { db } from './store.js'
 
 db.exec(`
+  CREATE TABLE IF NOT EXISTS receipts(orderId INTEGER PRIMARY KEY, fingerprint TEXT NOT NULL);
   CREATE TABLE IF NOT EXISTS access(orderId INTEGER PRIMARY KEY,digest TEXT UNIQUE);
   CREATE TABLE IF NOT EXISTS designs(orderId INTEGER PRIMARY KEY, seq INTEGER NOT NULL, bytes BLOB NOT NULL);
   CREATE TABLE IF NOT EXISTS inspiration(orderId INTEGER PRIMARY KEY, bytes BLOB NOT NULL);
@@ -23,8 +24,62 @@ function message(s, optional = false) {
 const digest = (key) => createHash('sha256').update(key).digest('hex')
 const date = (d) => d.split('-').reverse().join('.')
 const rub = (n) => n.toLocaleString('ru-RU') + ' ₽'
-function issue(id) {
-  const key = randomBytes(32).toString('hex')
+// Вкладка создаёт одноразовый секрет до отправки. В базе нет открытого ключа.
+function attemptKey(id, input) {
+  requireValue(
+    typeof input.attempt === 'string' && /^[a-f0-9]{64}$/.test(input.attempt),
+    'Проверьте ключ отправки',
+  )
+  return digest(['checkout', id, input.nonce, input.attempt].join('/'))
+}
+function fingerprint(input) {
+  const { attempt, ...order } = input
+  return digest(JSON.stringify(order))
+}
+export function keepReceipt(id, input) {
+  db.prepare('INSERT INTO receipts VALUES(?,?)').run(id, fingerprint(input))
+}
+export function recover(input, compare = false) {
+  requireValue(
+    typeof input.nonce === 'string' &&
+      input.nonce.length >= 20 &&
+      input.nonce.length <= 70 &&
+      !input.nonce.startsWith('manual-'),
+  )
+  const row = db
+    .prepare(
+      `SELECT o.id,o.day,a.digest,r.fingerprint,json_extract(o.json,'$.custom') AS custom
+ FROM orders o LEFT JOIN access a ON a.orderId=o.id LEFT JOIN receipts r ON r.orderId=o.id WHERE o.nonce=?`,
+    )
+    .get(input.nonce)
+  requireValue(row, 'Заявка пока не найдена', 404)
+  const key = attemptKey(row.id, input)
+  requireValue(
+    row.digest === digest(key),
+    'Эта отправка уже обработана или доступ изменён. Проверьте личную ссылку и свяжитесь с пекарней.',
+    409,
+  )
+  if (compare)
+    requireValue(
+      row.fingerprint === fingerprint(input),
+      'Заказ уже оформлен с другим составом. Сначала проверьте прежнюю заявку.',
+      409,
+    )
+  return { id: row.id, day: row.day, custom: !!row.custom, key }
+}
+export function duplicate(nonce, input) {
+  const prior = db.prepare('SELECT id FROM orders WHERE nonce=?').get(nonce)
+  if (!prior) return null
+  if (input.attempt !== undefined && !nonce.startsWith('manual-')) return recover(input, true)
+  const row = db.prepare('SELECT fingerprint FROM receipts WHERE orderId=?').get(prior.id)
+  requireValue(
+    row?.fingerprint === fingerprint(input),
+    'Под этим номером отправки уже сохранена другая заявка.',
+    409,
+  )
+  return prior
+}
+function issue(id, key = randomBytes(32).toString('hex')) {
   db.prepare('INSERT INTO access VALUES(?,?) ON CONFLICT(orderId) DO UPDATE SET digest=excluded.digest').run(
     id,
     digest(key),
@@ -68,7 +123,8 @@ function clearDesign(id) {
 export function createRoom(id, b) {
   if (b.reference) db.prepare('INSERT INTO inspiration VALUES(?,?)').run(id, picture(b.reference))
   event(id, 'system', 'status', 'Заявка получена на ' + date(b.day))
-  return issue(id)
+  keepReceipt(id, b)
+  return issue(id, b.attempt === undefined ? undefined : attemptKey(id, b))
 }
 export function validateUpdate(row, data, b) {
   if (b.version != null)
@@ -176,6 +232,7 @@ export function bakeRoom(b) {
   }
   if (b.action === 'message') reply(o, 'baker', b.text)
   else if (b.action === 'quote') {
+    requireValue(!o.change, 'Сначала рассмотрите запрос клиента', 409)
     requireValue(b.version === (o.version || 0), 'Обновите изменившийся заказ', 409)
     requireValue(
       db.prepare('SELECT 1 FROM access WHERE orderId=?').get(o.id),
@@ -196,6 +253,7 @@ export function guestRoom(b) {
     requireValue(!closed(o), 'Заказ завершён', 409)
     if (b.action === 'message') reply(o, 'customer', b.text)
     else {
+      requireValue(!o.change, 'Дождитесь решения по запросу или отзовите его', 409)
       requireValue(['accept', 'revise'].includes(b.action))
       requireValue(
         o.quote?.state === 'waiting' && b.seq === o.quote.seq,
@@ -243,6 +301,10 @@ export function guestRoom(b) {
     delivery,
     total,
     demo,
+    version: o.version || 0,
+    change: o.change,
+    lastDecision: o.lastDecision,
+    canChange: ['Новый', 'Подтверждён'].includes(status) && !o.consumption,
     example: example?.title,
     events: transcript(id),
     items: items.map(({ name, weight, qty, unit, filling, inscription, ink, cost }) => ({

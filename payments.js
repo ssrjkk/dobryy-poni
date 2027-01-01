@@ -35,6 +35,7 @@ export function payMode(o) {
 }
 function due(o) {
   if (
+    o.change ||
     !['Подтверждён', 'Готовится', 'Готов'].includes(o.status) ||
     o.quote?.state !== 'accepted' ||
     o.total !== o.quote.total

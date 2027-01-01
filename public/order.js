@@ -1,3 +1,4 @@
+import { guestActions } from './changes.js'
 import { eventFile } from './calendar-file.js'
 import { $, api, h, dateText, money, icon, toast } from './ui.js'
 import { timeline, quoteState, breakdown, copyLink } from './room-ui.js'
@@ -49,7 +50,7 @@ function showRoom(o) {
   const draftSeq = $('#revision-text')?.dataset.seq
   const closed = ['Выдан', 'Отменён'].includes(o.status)
   const q = o.quote
-  const pending = q?.state === 'waiting'
+  const pending = !o.change && q?.state === 'waiting'
   $('#status').innerHTML =
     `<div class="spread"><div><small>${o.demo ? 'Тестовая заявка' : 'Личная страница'}</small><h1>Заказ №${o.id}</h1></div><div><b>${dateText(o.day, true)}</b><p>${o.delivery ? 'Доставка' : 'Самовывоз'}${o.time ? ' · ' + h(o.time) + ' МСК' : ''}</p></div></div>
  ${o.status === 'Отменён' ? '<h2>Заказ отменён</h2>' : `<ol class="journey">${steps.map((s, i) => `<li class="${i <= steps.indexOf(o.status) ? 'filled' : ''}" ${s === o.status ? 'aria-current="step"' : ''}><span>${i < steps.indexOf(o.status) ? icon('tick', 16) : i + 1}</span>${i === 0 ? 'Получен' : s}</li>`).join('')}</ol>`}`
@@ -74,8 +75,9 @@ function showRoom(o) {
  ${o.demo ? '<small>Демонстрационный заказ. Не отправляйте деньги и личные данные.</small>' : ''}</section>`
   if (q?.design) displayDesign(q)
   else sketch = null
+  $('#status').insertAdjacentHTML('beforeend', '<div id="order-tools"></div>')
   if (!closed && o.status !== 'Новый') {
-    $('#status').insertAdjacentHTML(
+    $('#order-tools').insertAdjacentHTML(
       'beforeend',
       `<button class="link" type="button" id="save-date">${icon('calendar', 17)} Добавить в календарь</button>`,
     )
@@ -89,6 +91,7 @@ function showRoom(o) {
       toast('Если дата изменится, обновите запись в календаре вручную')
     }
   }
+  guestActions(o, key, refresh)
   const pay = o.payment,
     ship = o.shipping
   if (ship)
@@ -194,16 +197,19 @@ async function refresh(action = 'view', payload = {}) {
       showRoom(o)
       previous = fingerprint
     }
+    return true
   } catch (e) {
     $('#failure').textContent = e.message
     if (e.status === 404) {
       sketch = null
+      $('dialog').close()
       $('#summary').textContent = $('#thread').textContent = ''
       $('#status').textContent = ''
       $('.order-layout').hidden = true
       previous = ''
     }
     if (e.status === 409 || action !== 'view') toast(e.message)
+    return false
   } finally {
     busy = false
     controls.forEach((el) => (el.disabled = false))
@@ -228,5 +234,5 @@ async function init() {
 }
 init()
 setInterval(() => {
-  if (!document.hidden && previous) refresh()
+  if (!document.hidden && previous && !$('dialog').open) refresh()
 }, 20000)

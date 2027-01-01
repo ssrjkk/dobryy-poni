@@ -23,7 +23,7 @@ export async function manageRoom(o, load, back) {
     ${data.linked ? '<button class="link" id="disable">Отозвать</button>' : ''}</div></div></details>
    ${q ? `<div class="stack"><b>Смета · ${quoteState[q.state]}</b>${breakdown(q, o.paid)}${data.design ? `<b>Эскиз к смете</b><img class="photo" alt="Эскиз к текущей смете" src="data:image/webp;base64,${data.design}">` : ''}</div>` : ''}
    ${
-     ['Новый', 'Подтверждён'].includes(o.status)
+     !o.change && ['Новый', 'Подтверждён'].includes(o.status)
        ? `<details id="quotation"><summary>${q ? 'Пересчитать смету' : 'Подготовить смету'}</summary>
    <form class="stack" id="send-quote">
    <div class="pair">${input('Изделия, ₽', 'base', q?.base ?? o.total)}${input('Оформление, ₽', 'decor', q?.decor ?? 0)}</div>

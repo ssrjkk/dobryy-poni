@@ -1,3 +1,5 @@
+import { samples, cakePhoto, dateStrip, orderSlip, postcard } from './atelier.js'
+import { sendOrder, waiting, recoverOrder, clearPending, secret } from './submission.js'
 import { preparePhoto, photoData, picker, resetPhoto, remember, links } from './reference.js'
 import { menuPlans } from './menu-plans.js'
 import { packSize, partyMenu, cheaper } from './party.js'
@@ -32,9 +34,11 @@ const privacy =
   'Имя, телефон, состав заказа, переписка, прикреплённое фото и адрес доставки сохраняются для обработки заявки и связи с вами. Варианты меню, корзина, дата и избранное хранятся в этом браузере. В демонстрационной версии используйте только вымышленные данные.'
 function save() {
   if (!available()) day = ''
-  if (!nonce) nonce = Array.from(crypto.getRandomValues(new Uint32Array(4))).join('-')
+  if (!nonce) nonce = secret()
   try {
-    for (const [k, v] of Object.entries({ cart, saved, day, nonce }))
+    const store = read('nonce', '')
+    // Устаревшая вкладка не перезапишет новую корзину.
+    for (const [k, v] of Object.entries(store && store !== nonce ? { saved } : { cart, saved, day, nonce }))
       localStorage.setItem('pony-' + k, JSON.stringify(v))
   } catch {}
   $('#bag b').textContent = cart.reduce((n, i) => n + i.qty, 0)
@@ -52,6 +56,7 @@ function selectSlide(n) {
   const custom = !image.startsWith('/images/stage')
   document.body.dataset.scene = custom ? 'custom' : slide
   all('.scene img').forEach((img, i) => img.classList.toggle('on', i === slide))
+  all('.samples button').forEach((b, i) => b.setAttribute('aria-pressed', String(i === slide)))
   $('#current').textContent = '0' + (slide + 1)
   $('#featured-title').textContent = title
   $('#featured-title').classList.toggle('long', title.length > 20)
@@ -195,7 +200,7 @@ function detail(p, index = -1, filling = '') {
     weight = p.unit === 'кг'
   let qty = current.qty || 1
   show(
-    `<div class="detail"><img src="${p.image}" alt="${h(p.name)}"><form id="product" class="stack">
+    `<div class="detail"><div class="dessert-photo"><img src="${p.image}" alt="${h(p.name)}" class="whole-cake"></div><form id="product" class="stack">
   <div><h2>${h(p.name)}</h2><p>${h(p.description)}</p></div>
   <div class="spread unit-price"><strong>${money(p.price)} / ${h(p.unit)}</strong><button class="link row" id="share" type="button">${icon('share', 17)} Поделиться</button></div>
   <input id="copy-link" hidden readonly aria-label="Ссылка на изделие">
@@ -240,6 +245,7 @@ function detail(p, index = -1, filling = '') {
     }
   }
   shareProduct(p)
+  cakePhoto(p, settings.slices, form, filling)
   if (weight) attachCake(form, p, refresh)
   form.onchange = refresh
   refresh()
@@ -571,14 +577,31 @@ function basket(msg = '') {
       <div class="spread">${stepper(i.qty, k)}<b>${money(cost(i))}</b></div></div>`
       })
       .join('')}</div>
+    <div id="bag-dates"></div>
     <div class="spread"><b>Предварительно</b><b>${money(total())}</b></div>
-    <small>Доставка и дополнительный декор рассчитываются отдельно. Окончательную сумму Анна подтвердит по телефону.</small>
+    <small>Доставка и дополнительный декор рассчитываются отдельно. Итог согласуем на странице заказа.</small>
     <p class="muted">${h(msg)}</p><button class="btn full" id="checkout">Оформить заказ ${icon('right')}</button>
     <a class="link" data-go href="#catalog">Продолжить выбор</a></div>`
         : empty('bag', 'Корзина пока пустая')
     }`,
+    'basket-dialog',
   )
-  if (cart.length) $('#checkout').onclick = () => checkout(false)
+  if (cart.length) {
+    const paintDates = () =>
+      dateStrip(
+        days,
+        load(),
+        day,
+        (d) => {
+          day = day === d ? '' : d
+          save()
+          paintDates()
+        },
+        () => calendar(() => basket()),
+      )
+    paintDates()
+    $('#checkout').onclick = () => checkout(false)
+  }
 }
 function calendar(back = null, custom = false) {
   const need = custom ? 1 : load()
@@ -679,9 +702,37 @@ function gallery(examples) {
   }
   choose(0, false)
 }
+function receipt({ id, key, day: date, custom, nonce: sent, sameCart, recovered }) {
+  remember(id, key)
+  clearPending()
+  const current = read('nonce', nonce)
+  if (nonce === sent && current === sent) {
+    if (!custom && sameCart) cart = []
+    day = ''
+    try {
+      localStorage.removeItem('pony-nonce')
+    } catch {}
+    nonce = ''
+    save()
+  }
+  resetPhoto()
+  draft = {}
+  show(`<div class="empty">${icon('tick', 52)}<h2>Заявка №${id}</h2>
+    ${recovered ? '<p class="recovered">Восстановили доступ. Повторная заявка не создавалась.</p>' : ''}
+    <p>${settings.demo ? 'Тестовая заявка сохранена в панели.' : 'Заявка отправлена. Анна свяжется с вами для подтверждения.'}</p>
+    <p>${dateText(date, true)}</p></div>
+    <div class="stack"><a href="/order#${key}" id="track" class="btn full">Открыть мой заказ</a>
+    <small>Сохраните личную ссылку, чтобы согласовать смету и общаться с Анной. Пока вкладка открыта, заказ также доступен внизу страницы.</small></div>
+    <button class="btn outline full" id="done">Готово</button>`)
+  $('#done').onclick = () => dialog.close()
+  api('shop')
+    .then((s) => (days = s.days))
+    .catch(() => {})
+}
 function checkout(custom, msg = '', example = null) {
   const date = custom ? draft.customDay || day : day
-  show(`<h2>${custom ? 'Обсудить заказ' : 'Оформление'}</h2><form class="stack" id="order">
+  show(
+    `<div class="checkout-wrap">${orderSlip(custom ? [] : cart, product, cost, custom, example)}<div class="checkout-form"><h2>${custom ? 'Обсудить заказ' : 'Оформление'}</h2><form class="stack" id="order">
     ${settings.demo ? '<p class="demo">Демоверсия. Используйте вымышленные данные. Заявка сохранится только в тестовой панели.</p>' : ''}
     ${example ? `<div class="reference row"><img src="${example.image}" alt=""><div><small>${h(example.occasion)}</small><b>${h(example.title)}</b></div><button type="button" class="round" id="remove-ref" aria-label="Убрать пример">${icon('close', 17)}</button></div>` : ''}
     <label>Дата получения<button type="button" id="pick" class="field spread">${date ? dateText(date, true) : 'Выберите дату'} ${icon('calendar')}</button></label>
@@ -698,7 +749,9 @@ function checkout(custom, msg = '', example = null) {
     ${custom ? '' : '<b>Без доставки и доплат · ' + money(total()) + '</b>'}
     <p role="alert" class="error">${h(msg)}</p>
     <button class="btn full" type="submit">Отправить заявку</button>
-    ${custom ? '' : '<button type="button" id="back" class="link">Вернуться в корзину</button>'}</form>`)
+    ${custom ? '' : '<button type="button" id="back" class="link">Вернуться в корзину</button>'}</form></div></div>`,
+    'checkout-dialog',
+  )
   const form = $('#order'),
     el = form.elements
   preparePhoto(form)
@@ -709,7 +762,16 @@ function checkout(custom, msg = '', example = null) {
   function update() {
     $('#address').hidden = el.delivery.value !== 'yes'
     el.address.required = !$('#address').hidden
+    el.address.disabled = $('#address').hidden
+    el.dispatchConsent.disabled = $('#address').hidden
     $('#dispatch').hidden = $('#address').hidden
+    $('#slip-date').textContent = [
+      date ? dateText(date, true) : 'Дата не выбрана',
+      el.time.value,
+      el.delivery.value === 'yes' ? 'Доставка' : 'Самовывоз',
+    ]
+      .filter(Boolean)
+      .join(' · ')
     draft = { customDay: draft.customDay, ...Object.fromEntries(new FormData(form)) }
   }
   form.oninput = update
@@ -722,37 +784,63 @@ function checkout(custom, msg = '', example = null) {
     update()
     if (!date) return calendar(() => checkout(custom, '', example), custom)
     const submit = $('[type=submit]', form)
+    if (!submit || submit.disabled) return
+    function stale() {
+      $('.error', form).textContent =
+        'В другой вкладке уже оформили заказ. Проверьте его перед новой отправкой.'
+      submit.textContent = 'Начать новую заявку'
+      submit.type = 'button'
+      submit.onclick = () => {
+        if (
+          confirm('Создать новую заявку с этим составом? Проверьте, что заказ не оформлен в другой вкладке.')
+        ) {
+          nonce = secret()
+          try {
+            localStorage.removeItem('pony-nonce')
+          } catch {}
+          save()
+          checkout(custom, 'Проверьте состав и ещё раз подтвердите отправку.', example)
+        }
+      }
+      return
+    }
+    if (read('nonce', nonce) !== nonce && !waiting()) return stale()
     submit.disabled = true
+    submit.textContent = waiting() ? 'Проверяем заявку…' : 'Отправляем…'
+    const prevent = (e) => e.preventDefault()
+    dialog.addEventListener('cancel', prevent)
+    const dismiss = $('.dismiss', dialog)
+    dismiss.disabled = true
+    form.inert = true
+    dialog.dataset.sending = 'true'
     try {
-      const { id, key } = await api('order', {
-        reference: photoData(),
-        ...draft,
-        exampleId: example?.id,
-        exampleImage: example?.image,
-        nonce,
-        custom,
-        day: date,
-        delivery: draft.delivery === 'yes',
-        consent: el.consent.checked,
-        dispatchConsent: el.dispatchConsent.checked,
-        items: custom ? [] : cart,
-      })
-      resetPhoto()
-      remember(id, key)
-      if (!custom) cart = []
-      day = ''
-      draft = {}
-      nonce = ''
-      save()
-      show(
-        `<div class="empty">${icon('tick', 52)}<h2>Заявка №${id}</h2><p>${settings.demo ? 'Тестовая заявка сохранена в панели.' : 'Заявка отправлена. Анна свяжется с вами для подтверждения.'}</p><p>${dateText(date, true)}</p></div>${key ? `<div class="stack"><a href="/order#${key}" id="track" class="btn full">Открыть мой заказ</a><small>Сохраните личную ссылку, чтобы согласовать смету и общаться с Анной. Пока вкладка открыта, заказ также доступен внизу страницы.</small></div>` : ''}<button class="btn outline full" id="done">Готово</button>`,
+      const result = await sendOrder(
+        {
+          reference: photoData(),
+          ...draft,
+          exampleId: example?.id,
+          exampleImage: example?.image,
+          nonce,
+          custom,
+          day: date,
+          delivery: draft.delivery === 'yes',
+          consent: el.consent.checked,
+          dispatchConsent: el.dispatchConsent.checked,
+          items: custom ? [] : cart,
+        },
+        cart,
       )
-      $('#done').onclick = () => dialog.close()
-      api('shop')
-        .then((s) => (days = s.days))
-        .catch(() => {})
+      receipt(result)
     } catch (error) {
       submit.disabled = false
+      submit.textContent = 'Отправить заявку'
+      if (error.processed) return stale()
+      if (waiting()) {
+        $('.error', form).textContent =
+          'Связь прервалась. Данные остались в форме. Проверьте отправку, прежде чем начинать новый заказ.'
+        submit.textContent = 'Проверить и повторить'
+        return
+      }
       if (error.status === 409) {
         try {
           days = (await api('shop')).days
@@ -762,6 +850,11 @@ function checkout(custom, msg = '', example = null) {
         save()
         checkout(custom, error.message, example)
       } else $('.error', form).textContent = error.message
+    } finally {
+      dialog.removeEventListener('cancel', prevent)
+      delete dialog.dataset.sending
+      dismiss.disabled = false
+      form.inert = false
     }
   }
 }
@@ -847,9 +940,7 @@ async function init() {
   const quotes = settings.reviews.filter((r) => r.text)
   $('#reviews').hidden = $('nav a[href="#reviews"]').hidden = !quotes.length
   $('.source').textContent = settings.rating
-  $('.quotes').innerHTML = quotes
-    .map((r) => `<article><strong>★★★★★</strong><p>«${h(r.text)}»</p><small>${h(r.author)}</small></article>`)
-    .join('')
+  $('.quotes').innerHTML = quotes.map(postcard).join('')
   $('#links').innerHTML =
     (settings.phone ? '<a href="tel:' + h(settings.phone) + '">' + h(settings.phone) + '</a>' : '') +
     (settings.social
@@ -861,6 +952,7 @@ async function init() {
         `<img class="${url.startsWith('/images/stage') ? 'studio' : 'framed'}" src="${url}" alt="" fetchpriority="${i ? 'low' : 'high'}">`,
     )
     .join('')
+  samples(settings, product, selectSlide)
   selectSlide(0)
   $('#prev').onclick = () => selectSlide(slide - 1)
   $('#next').onclick = () => selectSlide(slide + 1)
@@ -889,6 +981,8 @@ async function init() {
     }
     calendar()
   }
+  $('#how-plan').onclick = planner
+  $('#how-day').onclick = () => $('#dates').click()
   $('#saved').onclick = favorites
   $('#quick-bag').onclick = $('#bag').onclick = () => basket()
   if ('IntersectionObserver' in window) {
@@ -907,6 +1001,21 @@ async function init() {
   ) {
     await document.fonts.ready
     $(location.hash).scrollIntoView({ behavior: 'instant' })
+  }
+  if (waiting()) {
+    try {
+      const result = await recoverOrder(cart)
+      if (result) {
+        receipt(result)
+        return
+      }
+    } catch (error) {
+      toast(
+        error.status === 409
+          ? error.message
+          : 'Не удалось проверить отправленную заявку. Обновите страницу при восстановлении сети.',
+      )
+    }
   }
   const requested = new URL(location.href).searchParams.get('item')
   if (!requested && new URL(location.href).searchParams.has('menu')) {

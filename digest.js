@@ -19,14 +19,14 @@ function body(demo, { today, tomorrow }) {
     .prepare(
       `SELECT o.id,day,status,paid,
  json_extract(o.json,'$.quote') AS quote,json_extract(o.json,'$.total') AS total,
- json_extract(o.json,'$.needsReply') AS needsReply,json_extract(o.json,'$.delivery') AS delivery,
+ json_extract(o.json,'$.change') AS requestChange,json_extract(o.json,'$.needsReply') AS needsReply,json_extract(o.json,'$.delivery') AS delivery,
  json_extract(o.json,'$.time') AS time,json_extract(d.json,'$.status') AS dispatchStatus
  FROM orders o LEFT JOIN dispatch d ON d.orderId=o.id
  WHERE COALESCE(json_extract(o.json,'$.demo'),0)=?`,
     )
     .all(Number(demo))
   return digestBody(
-    orders.map((o) => ({ ...o, quote: JSON.parse(o.quote) })),
+    orders.map((o) => ({ ...o, quote: JSON.parse(o.quote), change: JSON.parse(o.requestChange) })),
     today,
     tomorrow,
   )

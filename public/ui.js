@@ -12,7 +12,7 @@ export const dateText = (day, year = false) =>
     month: 'long',
     year: year ? 'numeric' : undefined,
   })
-export async function api(url, data) {
+export async function api(url, data, timeout) {
   const options =
     data === undefined
       ? {}
@@ -24,6 +24,7 @@ export async function api(url, data) {
           },
           body: data instanceof Blob ? data : JSON.stringify(data),
         }
+  if (timeout && typeof AbortSignal.timeout === 'function') options.signal = AbortSignal.timeout(timeout)
   const r = await fetch('/api/' + url, options)
   if (!r.headers.get('Content-Type')?.includes('application/json'))
     throw Error('Сервер недоступен. Попробуйте позже.')
@@ -63,7 +64,7 @@ export function show(html, cls = '') {
   modal.scrollTop = 0
 }
 modal.addEventListener('click', (e) => {
-  if (e.target !== modal) return
+  if (e.target !== modal || modal.dataset.sending) return
   const r = modal.getBoundingClientRect()
   if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) modal.close()
 })
@@ -90,7 +91,7 @@ export function monthGrid(days, index, admin = false, need = 1, selected = '') {
       .filter((d) => d.day.startsWith(month))
       .map((d, i) => {
         const col = ((new Date(d.day + 'T12:00:00').getDay() + 6) % 7) + 1
-        return `<button type="button" data-day="${d.day}" ${i ? '' : 'style="grid-column:' + col + '"'} ${!admin && d.free < need ? 'disabled' : ''} class="${d.day === selected ? 'selected ' : ''}${!d.limit ? 'closed ' : ''}${d.custom ? 'custom' : ''}">
+        return `<button type="button" data-day="${d.day}" aria-label="${dateText(d.day, true)}${admin ? ', занято ' + d.taken + ' из ' + d.limit : ''}" aria-pressed="${d.day === selected}" ${i ? '' : 'style="grid-column:' + col + '"'} ${!admin && d.free < need ? 'disabled' : ''} class="${d.day === selected ? 'selected ' : ''}${admin && !d.limit ? 'closed ' : ''}${d.custom ? 'custom' : ''}">
       ${+d.day.slice(-2)}${admin ? '<small>' + d.taken + ' / ' + d.limit + '</small>' : ''}</button>`
       })
       .join('')}</div>`

@@ -1,5 +1,5 @@
 {
-  "name": "dobry-pony",
+  "name": "dobryy-poni",
   "private": true,
   "type": "module",
   "engines": {
@@ -8,6 +8,14 @@
   "scripts": {
     "start": "node server.js",
     "test": "node --test",
-    "backup": "node backup.js"
+    "backup": "node backup.js",
+    "test:browser": "python3 test/browser.py && python3 test/workflow.py && python3 test/changes.py",
+    "check": "npm test && npm run test:browser"
+  },
+  "description": "Витрина, оформление и учёт заказов для пекарни",
+  "author": "ssrjkk (https://github.com/ssrjkk)",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/ssrjkk/dobryy-poni.git"
   }
 }
