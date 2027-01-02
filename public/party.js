@@ -1,3 +1,4 @@
+import { workload } from './capacity.js'
 import { portions, suggestedWeight } from './cake.js'
 
 // Для закусок используем только наборы, размер которых явно указан в каталоге.
@@ -51,7 +52,12 @@ export function cheaper({ people, cakes, snacks, perPerson, loaf, dessert, capac
         continue
       }
       const load = items.reduce(
-        (n, i) => n + [cake, snack, loaf, dessert].find((p) => p?.id === i.id).load * i.qty,
+        (n, i) =>
+          n +
+          workload(
+            [cake, snack, loaf, dessert].find((p) => p?.id === i.id),
+            i,
+          ),
         0,
       )
       const sum = items.reduce((n, i) => n + Math.round(i.weight * i.price) * i.qty, 0)

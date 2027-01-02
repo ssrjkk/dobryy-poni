@@ -688,3 +688,149 @@ dialog details[open] summary {
 #services small {
   overflow-wrap: anywhere;
 }
+.days button.paused:not(.selected) {
+  background: repeating-linear-gradient(130deg, #efe8df, #efe8df 5px, #e6dbd0 5px, #e6dbd0 7px);
+}
+#serving-setting,
+.breaks {
+  display: grid;
+  gap: 10px;
+}
+.schedule-dialog {
+  width: min(625px, 94%);
+  padding: 30px;
+}
+.schedule-dialog h2 {
+  color: var(--wine);
+  font-size: clamp(30px, 4vw, 40px);
+  margin: 7px 0 22px;
+}
+.schedule-title > small {
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.11em;
+  font-size: 11px;
+  color: var(--wine);
+}
+.week-limits,
+.week-summary {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 7px;
+  margin: 17px 0 8px;
+  text-align: center;
+}
+.week-limits label,
+.week-summary > div {
+  display: grid;
+  padding: 9px 4px 5px;
+  gap: 6px;
+  border-radius: 14px;
+  background: #f8e9dc;
+  transition: background 0.28s;
+}
+.week-limits input {
+  appearance: textfield;
+  padding: 10px 0;
+  font-weight: 750;
+  border: 0;
+  border-radius: 10px;
+  text-align: center;
+}
+.week-limits input::-webkit-inner-spin-button,
+.week-limits input::-webkit-outer-spin-button {
+  appearance: none;
+  margin: 0;
+}
+.week-limits .day-off,
+.week-summary .day-off {
+  background: #ffccd0;
+  color: var(--wine);
+}
+.week-summary > div {
+  gap: 0;
+  padding: 5px 0;
+}
+.shortcuts,
+.break-input,
+#break-list {
+  font-size: 14px;
+}
+.shortcuts button {
+  min-height: 36px;
+}
+.breaks {
+  border-block: 1px dashed #d09b94;
+  padding: 16px 0;
+  gap: 6px;
+}
+.break-input {
+  display: grid;
+  grid-template-columns: 1fr 1fr auto;
+  align-items: end;
+  gap: 10px;
+}
+.break-input input {
+  padding: 10px 7px;
+  height: 46px;
+  max-width: 100%;
+}
+#break-list .spread {
+  padding: 9px 12px;
+  border-radius: 12px;
+  background: #ffded9;
+  margin-bottom: 6px;
+}
+.schedule-preview {
+  display: grid;
+  gap: 4px;
+  padding: 14px 18px;
+  background: #fbebdc;
+  border-radius: 15px;
+}
+.busy-dates {
+  color: var(--wine);
+  font-size: 14px;
+}
+.busy-dates .spread {
+  gap: 6px;
+  flex-wrap: wrap;
+}
+@media (max-width: 600px) {
+  .schedule-dialog {
+    padding: 22px 14px;
+  }
+  .week-limits,
+  .week-summary {
+    gap: 3px;
+  }
+  .week-limits label {
+    padding: 6px 1px 2px;
+    font-size: 12px;
+    border-radius: 10px;
+  }
+  .week-limits input {
+    font-size: 14px;
+    min-height: 42px;
+  }
+  .shortcuts,
+  .break-input,
+  #break-list {
+    font-size: 13px;
+  }
+  .break-input {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 7px;
+  }
+  .break-input button {
+    grid-column: 1/-1;
+  }
+  .break-input input {
+    font-size: 14px;
+    padding-inline: 4px;
+  }
+  .shortcuts {
+    flex-wrap: wrap;
+    gap: 4px;
+  }
+}

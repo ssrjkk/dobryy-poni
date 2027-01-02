@@ -47,3 +47,11 @@ test('Свадьба — сохраняются каравай и количес
   assert.equal(cheaper({ ...event, capacity: 3 }), undefined)
   assert.equal(partyMenu(13, null, null, 2, '', loaf, bites)[1].qty, 2)
 })
+
+test('Подбор по бюджету учитывает трудоёмкость тяжёлого торта', () => {
+  const cakes = [{ ...cake, load: 1, kgPerBatch: 2 }]
+  const options = { cakes, snacks: [null], capacity: 1 }
+  assert.equal(cheaper({ ...options, people: 12 }).sum, 4000)
+  assert.equal(cheaper({ ...options, people: 13 }), undefined)
+  assert.equal(cheaper({ ...options, people: 13, capacity: 2 }).sum, 5000)
+})

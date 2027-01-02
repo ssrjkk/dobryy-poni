@@ -9,7 +9,7 @@
     "start": "node server.js",
     "test": "node --test",
     "backup": "node backup.js",
-    "test:browser": "python3 test/browser.py && python3 test/workflow.py && python3 test/changes.py",
+    "test:browser": "python3 test/browser.py && python3 test/workflow.py && python3 test/changes.py && python3 test/schedule.py",
     "check": "npm test && npm run test:browser"
   },
   "description": "Витрина, оформление и учёт заказов для пекарни",

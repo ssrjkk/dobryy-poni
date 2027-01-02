@@ -1,3 +1,5 @@
+import { limits as dayLimits, workload } from './public/capacity.js'
+import { changeSchedule, readRules, timetable } from './schedule.js'
 import { checkPickup, requestChange, decideChange, changeOptions } from './changes.js'
 import { payInfo, payMode, charge, protectCharge, hook, refundOrder, verifyPending } from './payments.js'
 import { shipMode, shipInfo, courier, protectDelivery, trackLive } from './courier.js'
@@ -74,6 +76,7 @@ function validDay(day, lead = 0) {
 function calendar() {
   const { daily, lead } = config(),
     start = today()
+  const rules = readRules(start)
   const special = Object.fromEntries(
     db
       .prepare('SELECT * FROM capacity WHERE day>=?')
@@ -88,9 +91,18 @@ function calendar() {
   )
   return Array.from({ length: 181 }, (_, i) => {
     const day = shift(start, i),
-      limit = special[day] ?? daily,
+      { limit, base, paused } = dayLimits(day, daily, special[day], rules),
       taken = used[day] || 0
-    return { day, limit, taken, custom: day in special, free: i < lead ? 0 : Math.max(0, limit - taken) }
+    return {
+      day,
+      limit,
+      taken,
+      base,
+      paused,
+      override: special[day] ?? null,
+      custom: day in special,
+      free: i < lead ? 0 : Math.max(0, limit - taken),
+    }
   })
 }
 function reserve(day, load) {
@@ -202,7 +214,7 @@ function order(input) {
     )
     const cost = Math.round(p.price * weight) * qty
     total += cost
-    load += p.load * qty
+    load += workload(p, { qty, weight })
     return {
       name: p.name,
       id: p.id,
@@ -269,11 +281,14 @@ function edit(url, b) {
       .map((v) => v.trim())
       .filter(Boolean)
       .join('|')
+    const unit = str(b.unit, 24, 1)
+    if (b.kgPerBatch != null) check(typeof b.kgPerBatch === 'number', 'Проверьте вес на одну загрузку')
     const p = JSON.stringify({
+      kgPerBatch: unit === 'кг' && b.kgPerBatch != null ? num(b.kgPerBatch * 2, 1, 20) / 2 : null,
       name: str(b.name, 70, 1),
       price: num(b.price, 1, 1000000),
       category: str(b.category, 32, 1),
-      unit: str(b.unit, 24, 1),
+      unit,
       description: str(b.description, 900, 1),
       options,
       portions: num(b.portions ?? 6, 2, 20),
@@ -336,6 +351,8 @@ function edit(url, b) {
       demo: b.demo === true,
     }
     db.prepare('UPDATE config SET json=?').run(JSON.stringify(settings))
+  } else if (url === '/api/schedule') {
+    changeSchedule(b, calendar(), config().daily)
   } else if (url === '/api/day') {
     const day = validDay(b.day)
     if (b.limit === null) db.prepare('DELETE FROM capacity WHERE day=?').run(day)
@@ -606,9 +623,11 @@ async function handle(req, res) {
           ? deliveries.get(id).price
           : undefined,
       }))
+    const days = calendar()
     return send(res, {
       settings: config(),
-      days: calendar(),
+      days,
+      schedule: timetable(days, config().daily),
       book: book(),
       orders,
       examples: gallery(true),

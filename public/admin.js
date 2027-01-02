@@ -1,3 +1,4 @@
+import { scheduleEditor } from './schedule.js'
 import { decisionPanel } from './changes.js'
 import { tasksFor } from './tasks.js'
 import { operations, services } from './services.js'
@@ -21,13 +22,26 @@ const tabs = [
 ]
 const statuses = ['Новый', 'Подтверждён', 'Готовится', 'Готов', 'Выдан', 'Отменён']
 const options = (list, v) => list.map((s) => `<option ${v === s ? 'selected' : ''}>${h(s)}</option>`).join('')
-let page = location.hash === '#accounting' ? 7 : location.hash === '#services' ? 8 : 0,
+const routes = [
+  '',
+  '#calendar',
+  '#catalog',
+  '#customers',
+  '#settings',
+  '#gallery',
+  '#plan',
+  '#accounting',
+  '#services',
+]
+const currentTab = () => Math.max(0, routes.indexOf(location.hash))
+let page = currentTab(),
   orders = [],
   settings = {},
   book = { ingredients: [], recipes: [] },
   products = [],
   examples = [],
   days = [],
+  rules,
   selected = '',
   month = 0
 const input = (label, key, value = '', type = 'text', extra = '') =>
@@ -68,7 +82,7 @@ function login() {
 }
 async function load() {
   try {
-    ;({ orders, settings, products, days, examples, book } = await api('admin'))
+    ;({ orders, settings, products, days, examples, book, schedule: rules } = await api('admin'))
     if (!days.some((d) => d.day === selected)) selected = days[0].day
     $('#exit').hidden = false
     $('nav').innerHTML = tabs.map((s, i) => `<button data-tab="${i}">${s}</button>`).join('')
@@ -76,11 +90,6 @@ async function load() {
       (x) =>
         (x.onclick = () => {
           page = +x.dataset.tab
-          history.replaceState(
-            null,
-            '',
-            location.pathname + (page === 7 ? '#accounting' : page === 8 ? '#services' : ''),
-          )
           paint()
         }),
     )
@@ -100,7 +109,15 @@ async function save(route, b) {
   await load()
   toast('Сохранено')
 }
+window.addEventListener('hashchange', () => {
+  page = currentTab()
+  if (!$('#exit').hidden) {
+    modal.close()
+    load()
+  }
+})
 function paint() {
+  history.replaceState(null, '', location.pathname + routes[page])
   all('[data-tab]').forEach((el, i) => el.classList.toggle('selected', page === i))
   document.body.classList.toggle('kitchen', page === 6)
   document.body.classList.toggle('accounting', page === 7)
@@ -426,15 +443,19 @@ function planner() {
         .join(' · ')
       plan.set(key, (plan.get(key) || 0) + i.qty)
     }
-  view.innerHTML = `<div class="heading"><h2>Календарь</h2><button class="btn" data-plan="${selected}">План на ${dateText(selected)}</button></div><div class="two"><div class="box">
+  view.innerHTML = `<div class="heading"><h2>Календарь</h2><div class="actions"><button class="btn outline" id="open-schedule">${icon('calendar', 18)} График и отпуск</button><button class="btn" data-plan="${selected}">План на ${dateText(selected)}</button></div></div><div class="two"><div class="box">
     <small>Занято / лимит. Обведены дни с особым расписанием.</small>
     ${monthGrid(days, month, true, 1, selected)}
-    <small>Обычно ${settings.daily} мест в день. Заказы принимаются за ${settings.lead} дн. Эти параметры можно изменить в настройках.</small>
+    <small>Заказы с сайта принимаются за ${settings.lead} дн. Штриховка обозначает перерыв.</small>
+    <div class="week-summary">${rules.week.map((n, i) => `<div class="${n === 0 ? 'day-off' : ''}"><small>${weekdays[(i + 1) % 7]}</small><b>${n ?? settings.daily}</b></div>`).join('')}</div>
     </div><div class="stack"><form class="stack box"><h3>${dateText(selected, true)}</h3>
-    ${input('Лимит на день · 0 для выходного', 'limit', d.limit, 'number', 'min="0" max="100" required')}
+    <small>${d.paused ? 'Перерыв · приём закрыт. Чтобы открыть день, измените период в графике.' : d.custom ? 'Действует разовый лимит. По графику — ' + d.base + '.' : 'По графику · ' + (d.base ? 'лимит ' + d.base : 'выходной')}</small>
+    ${d.paused ? '' : input('Лимит на день · 0 для выходного', 'limit', d.limit, 'number', 'min="0" max="100" required')}
     <p>Занято ${d.taken}. Для новых заявок доступно ${d.free}. Изменение лимита сохранит уже принятые заказы.</p>
-    <div class="actions">${submit()}<button type="button" class="link" id="reset">По умолчанию</button></div></form>
+    ${d.paused ? '' : `<div class="actions">${submit()}<button type="button" class="link" id="reset" ${d.custom ? '' : 'hidden'}>Вернуть график</button></div>`}</form>
     <div class="spread"><h3>Что приготовить</h3><button class="link" id="manual">+ Заказ</button></div>${[...plan].map(([k, n]) => '<p>' + h(k) + ' × ' + n + '</p>').join('')}${list(dayOrders)}</div></div>`
+  $('#open-schedule').onclick = () =>
+    scheduleEditor({ days, daily: settings.daily, rules, save, refresh: load })
   $('#manual').onclick = () => addManual(selected)
   all('[data-month]').forEach(
     (b) =>
@@ -452,6 +473,7 @@ function planner() {
         planner()
       }),
   )
+  if (d.paused) return
   bind($('form'), (b) => save('day', { ...b, day: selected }))
   $('#reset').onclick = () => save('day', { day: selected, limit: null }).catch((e) => toast(e.message))
 }
@@ -495,7 +517,15 @@ function edit(p = { unit: 'шт.', load: 1, active: true }) {
   <datalist id="cats">${options([...new Set(products.map((p) => p.category))])}</datalist>
   <div class="pair">${input('Цена, ₽', 'price', p.price, 'number', 'required min="1" max="1000000"')}${input('За что', 'unit', p.unit, 'text', 'required maxlength="24"')}</div>
   <small>Укажите «кг» для выбора веса. Для наборов укажите, например, «6 шт.».</small>
-  <div id="serving-setting">${input('Порций на 1 кг для расчёта веса', 'portions', portions(p), 'number', 'min="2" max="20" required')}</div>
+  <div id="serving-setting">${input('Порций на 1 кг для расчёта веса', 'portions', portions(p), 'number', 'min="2" max="20" required')}
+    <label>Вес на одну загрузку, кг<select name="kgPerBatch"><option value="">Не учитывать вес</option>
+    ${Array.from({ length: 20 }, (_, i) => (i + 1) / 2)
+      .map(
+        (w) =>
+          `<option value="${w}" ${w === p.kgPerBatch ? 'selected' : ''}>${String(w).replace('.', ',')} кг</option>`,
+      )
+      .join('')}</select></label>
+    <small>Например, при пороге 2 кг торт на 3 кг займёт вдвое больше мест, чем торт на 2 кг. Цена за кг останется прежней.</small></div>
   ${area('Описание', 'description', p.description, 900)}
   ${input('Начинки через знак |', 'options', p.options, 'text', 'maxlength="300"')}
   ${input('Мест в календаре на одно изделие или набор', 'load', p.load, 'number', 'min="1" max="50" required')}
@@ -506,7 +536,12 @@ function edit(p = { unit: 'шт.', load: 1, active: true }) {
   unit.oninput = togglePortions
   togglePortions()
   bind($('form', modal), async (b) =>
-    save('product', { ...b, id: p.id, image: await photo(b.image, p.image) }),
+    save('product', {
+      ...b,
+      kgPerBatch: b.unit.trim() === 'кг' && b.kgPerBatch ? Number(b.kgPerBatch) : null,
+      id: p.id,
+      image: await photo(b.image, p.image),
+    }),
   )
 }
 function album() {

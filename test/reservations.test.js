@@ -190,3 +190,82 @@ test('Заказы на сегодня — прошедшее время по М
   assert.equal((await request('shop')).days[0].free, days[0].free - 1)
   await request('order', { ...sample, nonce: randomUUID(), day: days[1].day, time: '00:00' })
 })
+
+test('Недельный график, разовые лимиты, перерыв и защита принятых заказов', async (t) => {
+  const { request, sample, days } = await launch(t)
+  const admin = () => request('admin')
+  const shop = () => request('shop')
+  const start = await admin()
+  const week = [...start.schedule.week]
+  const target = days[4].day
+  week[(new Date(target).getUTCDay() + 6) % 7] = 0
+  const pause = { from: days[3].day, to: days[5].day }
+  const input = { ...start.schedule, week }
+  await request('schedule', { ...input, week: [1, 2] }, 400)
+  await request('schedule', { ...input, breaks: [pause, pause] }, 400)
+  await request('schedule', { ...input, breaks: [{ from: '2028-02-31', to: target }] }, 400)
+  await request('schedule', input)
+  await request('schedule', input, 409)
+  assert.equal((await shop()).days[11].free, 0)
+  await request('order', sample, 409)
+  await request('day', { day: target, limit: 2 })
+  assert.equal((await shop()).days[4].free, 2)
+  const old = await admin()
+  const { key } = await request('order', sample)
+  await request('schedule', { ...old.schedule, breaks: [pause] }, 409)
+  const before = await admin()
+  await request('schedule', { ...before.schedule, breaks: [pause] })
+  const closed = await admin()
+  assert.equal(closed.days[4].taken, 1)
+  assert.equal(closed.days[4].override, 2)
+  const visible = await shop()
+  assert.deepEqual(
+    visible.days.slice(3, 6).map((d) => d.free),
+    [0, 0, 0],
+  )
+  assert.deepEqual(Object.keys(visible.days[4]).sort(), ['day', 'free'])
+  assert.equal(visible.schedule, undefined)
+  await request('order', { ...sample, nonce: randomUUID() }, 409)
+  await request('room', { action: 'move', version: 0, key, day: days[5].day, time: '14:30' }, 409)
+  await request('schedule', { ...closed.schedule, breaks: [] })
+  assert.equal((await shop()).days[4].free, 1)
+  await request('day', { day: target, limit: null })
+  assert.equal((await shop()).days[4].free, 0)
+  await request('logout', {})
+  await request('schedule', input, 401)
+})
+
+test('Нагрузка торта по весу считается по каталогу, независимо от значений покупателя', async (t) => {
+  const { request, sample, days } = await launch(t)
+  const { products } = await request('shop')
+  const cake = products.find((p) => p.unit === 'кг')
+  const day = days[8].day
+  await request('product', { ...cake, kgPerBatch: 0 }, 400)
+  await request('product', { ...cake, kgPerBatch: 1.75 }, 400)
+  await request('product', { ...cake, kgPerBatch: 2, load: 1 })
+  const order = {
+    ...sample,
+    day,
+    custom: false,
+    items: [
+      {
+        ...cake,
+        weight: 2.5,
+        qty: 2,
+        load: 1,
+        kgPerBatch: 10,
+        text: '',
+        filling: cake.options.split('|')[0],
+      },
+    ],
+  }
+  await request('day', { day, limit: 3 })
+  await request('order', order, 409)
+  await request('day', { day, limit: 4 })
+  await request('order', order)
+  const { orders } = await request('admin')
+  assert.equal(orders[0].load, 4)
+  assert.equal(orders[0].total, 5 * cake.price)
+  await request('product', { ...cake, kgPerBatch: null })
+  assert.equal((await request('shop')).days[8].free, 0)
+})

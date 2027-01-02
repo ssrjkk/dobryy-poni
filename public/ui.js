@@ -91,7 +91,7 @@ export function monthGrid(days, index, admin = false, need = 1, selected = '') {
       .filter((d) => d.day.startsWith(month))
       .map((d, i) => {
         const col = ((new Date(d.day + 'T12:00:00').getDay() + 6) % 7) + 1
-        return `<button type="button" data-day="${d.day}" aria-label="${dateText(d.day, true)}${admin ? ', занято ' + d.taken + ' из ' + d.limit : ''}" aria-pressed="${d.day === selected}" ${i ? '' : 'style="grid-column:' + col + '"'} ${!admin && d.free < need ? 'disabled' : ''} class="${d.day === selected ? 'selected ' : ''}${admin && !d.limit ? 'closed ' : ''}${d.custom ? 'custom' : ''}">
+        return `<button type="button" data-day="${d.day}" aria-label="${dateText(d.day, true)}${admin ? ', занято ' + d.taken + ' из ' + d.limit : ''}" aria-pressed="${d.day === selected}" ${i ? '' : 'style="grid-column:' + col + '"'} ${!admin && d.free < need ? 'disabled' : ''} class="${d.day === selected ? 'selected ' : ''}${admin && !d.limit ? 'closed ' : ''}${d.custom ? 'custom ' : ''}${d.paused ? 'paused' : ''}">
       ${+d.day.slice(-2)}${admin ? '<small>' + d.taken + ' / ' + d.limit + '</small>' : ''}</button>`
       })
       .join('')}</div>`

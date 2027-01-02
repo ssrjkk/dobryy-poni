@@ -1,3 +1,5 @@
+import { workload } from './capacity.js'
+import { itemDates } from './item-dates.js'
 import { fitWordmark, samples, cakePhoto, dateStrip, orderSlip, postcard } from './atelier.js'
 import { sendOrder, waiting, recoverOrder, clearPending, secret } from './submission.js'
 import { preparePhoto, photoData, picker, resetPhoto, remember, links } from './reference.js'
@@ -25,7 +27,7 @@ let products = [],
   slide = 0,
   draft = {}
 const product = (id) => products.find((p) => p.id === id)
-const loadFor = (list) => list.reduce((n, i) => n + (product(i.id)?.load || 0) * i.qty, 0) || 1
+const loadFor = (list) => list.reduce((n, i) => n + workload(product(i.id), i), 0) || 1
 const load = () => loadFor(cart)
 const cost = (i) => Math.round(i.price * i.weight) * i.qty
 const total = () => cart.reduce((n, i) => n + cost(i), 0)
@@ -195,6 +197,15 @@ function shareProduct(p) {
     }
   }
 }
+async function syncCalendar(active) {
+  const fresh = await api('shop', undefined, 8000)
+  if (active && !active.isConnected) return
+  days = fresh.days
+  for (const latest of fresh.products) {
+    const current = product(latest.id)
+    if (current) Object.assign(current, { load: latest.load, kgPerBatch: latest.kgPerBatch })
+  }
+}
 function detail(p, index = -1, filling = '') {
   const current = cart[index] || { filling },
     weight = p.unit === 'кг'
@@ -216,6 +227,7 @@ function detail(p, index = -1, filling = '') {
   }
   ${weight ? cakeControls(p, current) : ''}
   <label>Пожелания<input name="text" maxlength="150" value="${h(current.text)}" placeholder="${weight ? 'Например, декор в пастельных тонах' : 'Например, к какому событию'}"></label>
+  <div class="item-dates"></div>
   <div class="buy"><div id="quantity" role="group" aria-label="Количество"></div><button class="btn" aria-live="polite" id="add"></button></div></form></div>`,
     'product',
   )
@@ -233,7 +245,16 @@ function detail(p, index = -1, filling = '') {
     inscription: form.elements.inscription?.value.trim() || '',
     ink: form.elements.inscription?.value.trim() ? form.elements.ink.value : '',
   })
+  const proposed = () => [...cart.filter((_, k) => k !== index), value()]
+  const dates = itemDates(
+    $('.item-dates'),
+    day,
+    () => days,
+    () => loadFor(proposed()),
+    () => syncCalendar(form),
+  )
   function refresh() {
+    dates.update()
     $('#quantity').innerHTML = stepper(qty)
     $('#add').textContent = (index < 0 ? 'В корзину' : 'Сохранить') + ' · ' + money(cost(value()))
   }
@@ -255,6 +276,7 @@ function detail(p, index = -1, filling = '') {
       return basket('В корзине уже 40 позиций. Измените количество в нужной строке.')
     if (index >= 0) cart[index] = value()
     else cart.push(value())
+    day = dates.choice()
     const was = day
     save()
     basket(was && !day ? 'Выбранная дата уже не подходит для такого объёма. Выберите другую.' : '')
@@ -600,7 +622,34 @@ function basket(msg = '') {
         () => calendar(() => basket()),
       )
     paintDates()
-    $('#checkout').onclick = () => checkout(false)
+    const checkoutButton = $('#checkout')
+    if (days.some((d) => d.free >= load())) checkoutButton.onclick = () => checkout(false)
+    else if (days.some((d) => d.free > 0)) {
+      checkoutButton.textContent = 'Обсудить объём с пекарем'
+      checkoutButton.onclick = () => {
+        const list = cart
+          .map((i) =>
+            [i.name, i.filling, i.unit === 'кг' ? i.weight + ' кг' : i.unit, '× ' + i.qty]
+              .filter(Boolean)
+              .join(' '),
+          )
+          .join('\n')
+        const title = 'Нужен большой заказ. Можно ли разделить его на несколько дат?'
+        const text = [title, list, draft.note].filter(Boolean).join('\n')
+        const shortened = text.length > 800
+        if (!draft.note?.startsWith(title)) draft.note = shortened ? draft.note || title : text
+        draft.customDay = ''
+        checkout(
+          true,
+          shortened
+            ? 'Список не помещается в комментарий. Укажите основные позиции и объём вручную. Корзина сохранится.'
+            : 'Проверьте состав в комментарии. Пекарь уточнит объём и подходящие даты. Корзина сохранится.',
+        )
+      }
+    } else {
+      checkoutButton.textContent = 'На ближайшие месяцы приём закрыт'
+      checkoutButton.disabled = true
+    }
   }
 }
 function calendar(back = null, custom = false) {
@@ -609,10 +658,29 @@ function calendar(back = null, custom = false) {
   const months = [...new Set(days.map((d) => d.day.slice(0, 7)))]
   let month = Math.max(0, months.indexOf((chosen || days.find((d) => d.free >= need)?.day || '').slice(0, 7)))
   function paint() {
-    show(`<h2>Свободные даты</h2><p>Выберите день получения. Зачёркнутые даты недоступны для ${cart.length && !custom ? 'вашей корзины' : 'заказа'}.</p>
+    const soon = days.find((d) => d.free >= need)
+    show(
+      `<div class="calendar-heading"><h2>Свободные даты</h2><img src="/images/cherries.webp" alt=""></div>
+    <p>Выберите день получения. Зачёркнутые даты недоступны для ${cart.length && !custom ? 'вашей корзины' : 'заказа'}.</p>
     ${monthGrid(days, month, false, need, chosen)}
     ${days.some((d) => d.free >= need) ? '' : '<p class="error">Нет подходящих дат. Уменьшите количество или обсудите заказ с Анной.</p>'}
-    ${back ? '<button id="back" class="link">Вернуться к заявке</button>' : ''}`)
+    ${soon ? `<button class="btn full" type="button" id="earliest">Ближайшая дата · ${dateText(soon.day)} ${icon('right', 17)}</button>` : ''}
+    ${back ? '<button id="back" class="link">Вернуться к заявке</button>' : ''}`,
+      'customer-calendar',
+    )
+    function choose(date) {
+      if (custom) draft.customDay = date
+      else {
+        day = date
+        save()
+      }
+      if (back) back()
+      else {
+        dialog.close()
+        toast('Выбрано ' + dateText(day) + '. Дата закрепится после отправки заявки.')
+      }
+    }
+    if (soon) $('#earliest').onclick = () => choose(soon.day)
     all('[data-month]').forEach(
       (b) =>
         (b.onclick = () => {
@@ -620,21 +688,7 @@ function calendar(back = null, custom = false) {
           paint()
         }),
     )
-    all('[data-day]').forEach(
-      (b) =>
-        (b.onclick = () => {
-          if (custom) draft.customDay = b.dataset.day
-          else {
-            day = b.dataset.day
-            save()
-          }
-          if (back) back()
-          else {
-            dialog.close()
-            toast('Выбрано ' + dateText(day) + '. Дата закрепится после отправки заявки.')
-          }
-        }),
-    )
+    all('[data-day]').forEach((b) => (b.onclick = () => choose(b.dataset.day)))
     if (back) $('#back').onclick = back
   }
   paint()
@@ -725,9 +779,7 @@ function receipt({ id, key, day: date, custom, nonce: sent, sameCart, recovered 
     <small>Сохраните личную ссылку, чтобы согласовать смету и общаться с Анной. Пока вкладка открыта, заказ также доступен внизу страницы.</small></div>
     <button class="btn outline full" id="done">Готово</button>`)
   $('#done').onclick = () => dialog.close()
-  api('shop')
-    .then((s) => (days = s.days))
-    .catch(() => {})
+  syncCalendar().catch(() => {})
 }
 function checkout(custom, msg = '', example = null) {
   const date = custom ? draft.customDay || day : day
@@ -843,7 +895,7 @@ function checkout(custom, msg = '', example = null) {
       }
       if (error.status === 409) {
         try {
-          days = (await api('shop')).days
+          await syncCalendar(form)
         } catch {}
         if (custom) draft.customDay = ''
         day = ''
@@ -969,7 +1021,7 @@ async function init() {
   }
   $('#dates').onclick = async () => {
     try {
-      days = (await api('shop')).days
+      await syncCalendar()
       save()
     } catch {
       toast('Не удалось обновить календарь')
