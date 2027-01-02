@@ -1,6 +1,6 @@
 import { workload } from './capacity.js'
 import { itemDates } from './item-dates.js'
-import { fitWordmark, samples, cakePhoto, dateStrip, orderSlip, postcard } from './atelier.js'
+import { fitWordmark, samples, cakePhoto, dateStrip, orderSlip, reviewWall } from './atelier.js'
 import { sendOrder, waiting, recoverOrder, clearPending, secret } from './submission.js'
 import { preparePhoto, photoData, picker, resetPhoto, remember, links } from './reference.js'
 import { menuPlans } from './menu-plans.js'
@@ -33,7 +33,7 @@ const cost = (i) => Math.round(i.price * i.weight) * i.qty
 const total = () => cart.reduce((n, i) => n + cost(i), 0)
 const available = () => days.find((d) => d.day === day)?.free >= load()
 const privacy =
-  'Имя, телефон, состав заказа, переписка, прикреплённое фото и адрес доставки сохраняются для обработки заявки и связи с вами. Варианты меню, корзина, дата и избранное хранятся в этом браузере. В демонстрационной версии используйте только вымышленные данные.'
+  'Имя, телефон, состав заказа, переписка, прикреплённое фото и адрес доставки сохраняются для обработки заявки и связи с вами. После выдачи можно оставить отзыв. Подпись, текст и оценка попадут на витрину только с вашего согласия и после проверки. Варианты меню, корзина, дата и избранное хранятся в этом браузере. В демонстрационной версии используйте только вымышленные данные.'
 function save() {
   if (!available()) day = ''
   if (!nonce) nonce = secret()
@@ -984,10 +984,7 @@ async function init() {
     $('#bread').alt = 'Анна'
   }
   tasting()
-  const quotes = settings.reviews.filter((r) => r.text)
-  $('#reviews').hidden = $('nav a[href="#reviews"]').hidden = !quotes.length
-  $('.source').textContent = settings.rating
-  $('.quotes').innerHTML = quotes.map(postcard).join('')
+  reviewWall(settings, data.reviews)
   $('#links').innerHTML =
     (settings.phone ? '<a href="tel:' + h(settings.phone) + '">' + h(settings.phone) + '</a>' : '') +
     (settings.social

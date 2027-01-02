@@ -891,3 +891,45 @@
     padding-inline: 10px;
   }
 }
+
+#review-tabs {
+  justify-content: center;
+  margin: 25px auto 0;
+  gap: 5px;
+}
+#review-tabs button {
+  color: var(--wine);
+  padding: 12px 16px;
+  font-weight: 700;
+  border-radius: 50px;
+  transition: background 0.25s;
+}
+#review-tabs button[aria-pressed='true'] {
+  background: var(--wine);
+  color: var(--paper);
+}
+#more-posts {
+  margin-top: 32px;
+}
+#reviews .quotes small {
+  overflow-wrap: anywhere;
+}
+#reviews .quotes .card-score {
+  position: absolute;
+  top: 29px;
+  left: 23px;
+  letter-spacing: 2px;
+  color: var(--wine);
+  font-size: 19px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  #reviews .quotes article {
+    animation: appear 0.35s ease-out backwards;
+  }
+  #reviews .quotes article:nth-child(3n + 2) {
+    animation-delay: 0.07s;
+  }
+  #reviews .quotes article:nth-child(3n) {
+    animation-delay: 0.14s;
+  }
+}

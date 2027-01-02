@@ -269,3 +269,91 @@ test('Нагрузка торта по весу считается по ката
   await request('product', { ...cake, kgPerBatch: null })
   assert.equal((await request('shop')).days[8].free, 0)
 })
+
+test('Отзывы после выдачи, приватность, модерация, смена версий и отзыв согласия', async (t) => {
+  const { sample, request } = await launch(t)
+  const { id, key } = await request('order', sample)
+  const view = async () => (await request('room', { key, action: 'view' })).review
+  const status = (status) =>
+    request('status', { id, day: sample.day, status, paid: 0, total: 2500, load: 1, memo: '' })
+  const send = (data = {}, code = 200) =>
+    request(
+      'feedback',
+      {
+        action: 'save',
+        key,
+        revision: null,
+        score: 4,
+        author: 'Лена',
+        text: 'Понравился каравай',
+        consent: true,
+        ...data,
+      },
+      code,
+    )
+  const publish = (revision, code = 200, previous = 'pending') =>
+    request('moderate', { id, revision, previous, state: 'published' }, code)
+  const empty = async () => assert.equal((await request('shop')).reviews.count, 0)
+  await send({}, 409)
+  await status('Выдан')
+  await send({ key: 'no' }, 404)
+  for (const bad of [
+    { score: 0 },
+    { score: 2.5 },
+    { score: 6 },
+    { text: ' ' },
+    { text: 'я'.repeat(451) },
+    { author: ' ' },
+    { consent: 1 },
+    { text: 'тел. +7 999 123 45 67' },
+    { author: 'name@site.ru' },
+  ])
+    await send(bad, 400)
+  await send({ consent: false })
+  const personal = await view()
+  assert.equal(personal.state, 'private')
+  assert.equal(personal.author, '')
+  await publish(personal.revision, 409)
+  await empty()
+  await send({ revision: personal.revision })
+  const submitted = await view()
+  assert.equal(submitted.state, 'pending')
+  await empty()
+  await publish(submitted.revision)
+  const shown = await view()
+  const cards = [{ score: 4, author: 'Лена', text: 'Понравился каравай' }]
+  assert.deepEqual((await request('shop')).reviews, { count: 1, page: 1, pages: 1, cards })
+  assert.deepEqual((await request('reviews?page=12')).cards, cards)
+  await request('reviews?page=-1', undefined, 400)
+  await publish(submitted.revision, 409)
+  assert.equal(shown.revision, submitted.revision)
+  const { settings } = await request('shop')
+  await request('settings', { ...settings, demo: false })
+  await empty()
+  await request('settings', settings)
+  await send({ revision: submitted.revision, score: 2 })
+  await send({ revision: submitted.revision }, 409)
+  await empty()
+  await publish(shown.revision, 409)
+  await publish((await view()).revision)
+  await request('moderate', { id, state: 'hidden', previous: 'published', revision: (await view()).revision })
+  await empty()
+  await publish((await view()).revision, 200, 'hidden')
+  await status('Готов')
+  await empty()
+  await status('Выдан')
+  await empty()
+  const r = await view()
+  assert.equal(r.state, 'private')
+  await send({ revision: r.revision })
+  const last = await view()
+  await send({ revision: last.revision, action: 'delete' })
+  assert.equal(await view(), null)
+  await publish(last.revision, 409)
+  await send()
+  const { revision } = await view()
+  await request('manage-room', { id, action: 'revoke' })
+  await send({ revision }, 404)
+  await request('logout', {})
+  await publish(revision, 401)
+})

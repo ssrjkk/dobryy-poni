@@ -1,6 +1,7 @@
 import { limits as dayLimits, workload } from './public/capacity.js'
 import { changeSchedule, readRules, timetable } from './schedule.js'
 import { checkPickup, requestChange, decideChange, changeOptions } from './changes.js'
+import { ownReview, published, reviewQueue, feedback, moderate } from './reviews.js'
 import { payInfo, payMode, charge, protectCharge, hook, refundOrder, verifyPending } from './payments.js'
 import { shipMode, shipInfo, courier, protectDelivery, trackLive } from './courier.js'
 import { configureDigest, digestPreview, sendDigest } from './digest.js'
@@ -501,6 +502,10 @@ async function handle(req, res) {
     if (['webp', 'woff2'].includes(ext)) res.setHeader('Cache-Control', 'public, max-age=86400')
     return send(res, readFileSync('public' + file), types[ext])
   }
+  if (get && url === '/api/reviews') {
+    const page = new URLSearchParams(req.url.split('?')[1]).get('page')
+    return send(res, published(page === null ? 1 : Number(page)))
+  }
   if (get && url === '/api/shop') {
     const settings = config()
     const products = catalog().filter((p) => p.active)
@@ -511,6 +516,7 @@ async function handle(req, res) {
     )
     return send(res, {
       settings,
+      reviews: published(),
       examples: gallery(),
       products,
       days: calendar().map(({ day, free }) => ({ day, free })),
@@ -572,6 +578,13 @@ async function handle(req, res) {
       rate(ip + 'change-days', 120)
       return send(res, changeOptions(b, calendar))
     }
+    if (url === '/api/feedback') {
+      rate(ip + 'feedback', 30)
+      return send(
+        res,
+        transaction(() => feedback(guestRoom({ key: b.key, action: 'view' }), b)),
+      )
+    }
     if (url === '/api/room') {
       rate(ip + 'room', 600)
       if (b.action !== 'view') rate(ip + 'message', 50)
@@ -581,7 +594,12 @@ async function handle(req, res) {
         if (b.action !== 'view') notify(room.id, 'Ответ клиента по заказу')
         return room
       })
-      return send(res, { ...room, payment: payInfo(room), shipping: shipInfo(room) })
+      return send(res, {
+        ...room,
+        review: ownReview(room.id),
+        payment: payInfo(room),
+        shipping: shipInfo(room),
+      })
     }
     if (url === '/api/recover') {
       rate(ip + 'recover', 80)
@@ -630,6 +648,7 @@ async function handle(req, res) {
       schedule: timetable(days, config().daily),
       book: book(),
       orders,
+      reviews: reviewQueue(),
       examples: gallery(true),
       products: catalog(),
     })
@@ -669,6 +688,11 @@ async function handle(req, res) {
       status: latest.status,
     })
   }
+  if (url === '/api/moderate')
+    return send(
+      res,
+      transaction(() => moderate(b)),
+    )
   if (url === '/api/decision')
     return send(
       res,

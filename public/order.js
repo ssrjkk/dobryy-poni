@@ -1,3 +1,4 @@
+import { reviewPrompt } from './feedback.js'
 import { guestActions } from './changes.js'
 import { eventFile } from './calendar-file.js'
 import { $, api, h, dateText, money, icon, toast } from './ui.js'
@@ -149,6 +150,7 @@ function showRoom(o) {
       await refresh()
     }
   }
+  reviewPrompt(o, key, refresh)
   const thread = $('#thread')
   thread.innerHTML = timeline(o.events)
   thread.scrollTop = thread.scrollHeight

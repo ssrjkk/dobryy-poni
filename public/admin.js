@@ -1,3 +1,4 @@
+import { reviewPanel } from './feedback.js'
 import { scheduleEditor } from './schedule.js'
 import { decisionPanel } from './changes.js'
 import { tasksFor } from './tasks.js'
@@ -19,6 +20,7 @@ const tabs = [
   'План на день',
   'Учёт',
   'Сервисы',
+  'Отзывы',
 ]
 const statuses = ['Новый', 'Подтверждён', 'Готовится', 'Готов', 'Выдан', 'Отменён']
 const options = (list, v) => list.map((s) => `<option ${v === s ? 'selected' : ''}>${h(s)}</option>`).join('')
@@ -32,10 +34,12 @@ const routes = [
   '#plan',
   '#accounting',
   '#services',
+  '#reviews',
 ]
 const currentTab = () => Math.max(0, routes.indexOf(location.hash))
 let page = currentTab(),
   orders = [],
+  reviews = [],
   settings = {},
   book = { ingredients: [], recipes: [] },
   products = [],
@@ -82,7 +86,7 @@ function login() {
 }
 async function load() {
   try {
-    ;({ orders, settings, products, days, examples, book, schedule: rules } = await api('admin'))
+    ;({ orders, reviews, settings, products, days, examples, book, schedule: rules } = await api('admin'))
     if (!days.some((d) => d.day === selected)) selected = days[0].day
     $('#exit').hidden = false
     $('nav').innerHTML = tabs.map((s, i) => `<button data-tab="${i}">${s}</button>`).join('')
@@ -90,6 +94,7 @@ async function load() {
       (x) =>
         (x.onclick = () => {
           page = +x.dataset.tab
+          if (page === 9 || page === 0) return load()
           paint()
         }),
     )
@@ -132,6 +137,7 @@ function paint() {
     dailySheet,
     () => kitchen(view, book, products, orders, days, load),
     () => services(view),
+    () => reviewPanel(view, reviews, load),
   ][page]()
 }
 const lines = (o) =>
@@ -284,6 +290,7 @@ function drawTasks() {
 }
 
 function inbox() {
+  const waiting = reviews.filter((r) => r.state === 'pending').length
   const active = orders.filter(pending)
   view.innerHTML = `<div class="heading"><h2>Заказы</h2><div class="row"><button class="link" id="refresh">Обновить</button><button class="btn" id="manual">${icon('plus', 18)} Добавить заказ</button></div></div>
   <div class="stats">${[
@@ -293,6 +300,7 @@ function inbox() {
   ]
     .map(([k, n]) => `<div class="box">${k}<strong>${n}</strong></div>`)
     .join('')}</div>
+  ${waiting ? `<p class="box"><a class="link" href="#reviews">Отзывы на проверке · ${waiting} →</a></p>` : ''}
   <div id="priorities"></div>${schedule()}<div class="filter"><input type="search" placeholder="Имя, номер заказа или телефон" id="find"><select id="state">${options(['Все статусы', ...statuses, 'Ответы клиентов', 'Ждут согласования', 'Перенос и отмена'])}</select></div><div id="results"></div>`
   drawTasks()
   $('#manual').onclick = () => addManual(days[0].day)
